@@ -8,6 +8,9 @@
 
 ## Supabase
 
+For hosted staging/production setup, Auth URLs, the first admin, and Edge
+Function deployment, see [Supabase setup](supabase-setup.md).
+
 From the repository root:
 
 ```sh
@@ -23,7 +26,7 @@ into `apps/admin/.env.local`:
 
 ```env
 NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54321
-NEXT_PUBLIC_SUPABASE_ANON_KEY=your-local-anon-key
+NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=your-local-publishable-or-anon-key
 ```
 
 For the mobile client, pass the same values at launch:
