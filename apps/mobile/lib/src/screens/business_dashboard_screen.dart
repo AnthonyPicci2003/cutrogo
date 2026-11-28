@@ -6,6 +6,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../main.dart';
+import '../theme/app_theme.dart';
 
 class BusinessDashboardScreen extends StatefulWidget {
   const BusinessDashboardScreen({super.key});
@@ -257,8 +258,7 @@ class _BusinessCard extends StatelessWidget {
     final canEdit =
         business['membership_status'] == 'active' &&
         (business['status'] == 'published' || business['status'] == 'draft');
-    return Card(
-      color: Colors.white,
+    return GlassPanel(
       child: ListTile(
         title: Text(business['name'].toString()),
         subtitle: Text(

@@ -5,6 +5,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../main.dart';
+import '../theme/app_theme.dart';
 
 class DetailScreen extends StatefulWidget {
   const DetailScreen({required this.kind, required this.id, super.key});
@@ -168,6 +169,7 @@ class _DetailScreenState extends State<DetailScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
     return Scaffold(
       appBar: AppBar(
         title: const Text('Dettaglio'),
@@ -225,7 +227,7 @@ class _DetailScreenState extends State<DetailScreen> {
                     ),
                     errorWidget: (_, _, _) => Container(
                       height: 220,
-                      color: const Color(0xFFE2F2EF),
+                      color: colors.surfaceContainerHighest,
                       child: const Icon(Icons.image_not_supported_outlined),
                     ),
                   ),
@@ -234,7 +236,7 @@ class _DetailScreenState extends State<DetailScreen> {
               Text(
                 title,
                 style: const TextStyle(
-                  fontSize: 27,
+                  fontSize: 30,
                   fontWeight: FontWeight.w800,
                 ),
               ),
@@ -376,8 +378,8 @@ class _BusinessHours extends StatelessWidget {
         if (snapshot.data!.isEmpty) {
           return const SizedBox.shrink();
         }
-        return Card(
-          color: Colors.white,
+        return GlassPanel(
+          padding: const EdgeInsets.all(14),
           child: Padding(
             padding: const EdgeInsets.all(14),
             child: Column(
@@ -418,9 +420,10 @@ class _DetailLine extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final primary = Theme.of(context).colorScheme.primary;
     return ListTile(
       contentPadding: EdgeInsets.zero,
-      leading: Icon(icon, color: Theme.of(context).colorScheme.primary),
+      leading: Icon(icon, color: primary),
       title: Text(text),
       onTap: onTap,
     );

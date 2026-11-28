@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 
+import '../theme/app_theme.dart';
 import '../../main.dart';
 
 class ProfileScreen extends StatefulWidget {
@@ -92,6 +93,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   @override
   Widget build(BuildContext context) {
     final user = supabaseOrNull?.auth.currentUser;
+    final colors = Theme.of(context).colorScheme;
     return Scaffold(
       appBar: AppBar(
         title: const Text(
@@ -100,22 +102,22 @@ class _ProfileScreenState extends State<ProfileScreen> {
         ),
       ),
       body: ListView(
-        padding: const EdgeInsets.all(20),
+        padding: const EdgeInsets.all(16),
         children: [
           CircleAvatar(
             radius: 34,
-            backgroundColor: const Color(0xFFE2F2EF),
+            backgroundColor: colors.primary.withValues(alpha: .12),
             child: Icon(
               user == null ? Icons.person_outline : Icons.person,
               size: 34,
-              color: const Color(0xFF087E75),
+              color: colors.primary,
             ),
           ),
           const SizedBox(height: 12),
           Text(
-            user?.email ?? 'Esplora Cutro senza account',
+            user?.email ?? 'Esplora CutroGo senza account',
             textAlign: TextAlign.center,
-            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+            style: Theme.of(context).textTheme.titleMedium,
           ),
           const SizedBox(height: 24),
           if (user == null)
@@ -125,8 +127,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               label: const Text('Accedi o registrati'),
             )
           else ...[
-            Card(
-              color: Colors.white,
+            GlassPanel(
               child: ListTile(
                 leading: const Icon(Icons.store_mall_directory_outlined),
                 title: const Text('Area attività'),
@@ -137,16 +138,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 onTap: () => context.push('/business-dashboard'),
               ),
             ),
-            Card(
-              color: Colors.white,
+            GlassPanel(
               child: ListTile(
                 leading: const Icon(Icons.delete_outline, color: Colors.red),
                 title: const Text('Elimina account'),
                 onTap: _deleteAccount,
               ),
             ),
-            Card(
-              color: Colors.white,
+            GlassPanel(
               child: ListTile(
                 leading: const Icon(Icons.favorite_border),
                 title: const Text('I miei preferiti'),
@@ -154,8 +153,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 onTap: () => context.push('/favorites'),
               ),
             ),
-            Card(
-              color: Colors.white,
+            GlassPanel(
               child: ListTile(
                 leading: const Icon(Icons.logout),
                 title: const Text('Esci'),

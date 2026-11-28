@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 
+import '../theme/app_theme.dart';
 import '../../main.dart';
 
 class FavoritesScreen extends StatelessWidget {
@@ -31,6 +32,7 @@ class FavoritesScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final client = supabaseOrNull;
+    final primary = Theme.of(context).colorScheme.primary;
     return Scaffold(
       appBar: AppBar(title: const Text('I miei preferiti')),
       body: client?.auth.currentUser == null
@@ -59,13 +61,10 @@ class FavoritesScreen extends StatelessWidget {
                   padding: const EdgeInsets.all(16),
                   children: snapshot.data!
                       .map(
-                        (item) => Card(
-                          color: Colors.white,
+                        (item) => GlassPanel(
+                          margin: const EdgeInsets.only(bottom: 8),
                           child: ListTile(
-                            leading: const Icon(
-                              Icons.favorite,
-                              color: Color(0xFF087E75),
-                            ),
+                            leading: Icon(Icons.favorite, color: primary),
                             title: Text(
                               (item['name'] ?? item['title'] ?? '').toString(),
                             ),

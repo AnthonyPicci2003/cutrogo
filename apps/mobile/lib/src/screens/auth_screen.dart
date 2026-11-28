@@ -72,11 +72,12 @@ class _AuthScreenState extends State<AuthScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
     return Scaffold(
       appBar: AppBar(title: const Text('Account')),
       body: Center(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.all(22),
+          padding: const EdgeInsets.all(24),
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 440),
             child: Form(
@@ -84,14 +85,29 @@ class _AuthScreenState extends State<AuthScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const Icon(Icons.account_circle_outlined, size: 56),
+                  Container(
+                    width: 76,
+                    height: 76,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: colors.primary.withValues(alpha: .1),
+                      borderRadius: BorderRadius.circular(24),
+                      border: Border.all(color: colors.outlineVariant),
+                    ),
+                    child: Icon(
+                      Icons.account_circle_outlined,
+                      size: 36,
+                      color: colors.primary,
+                    ),
+                  ),
                   const SizedBox(height: 12),
                   Text(
                     _isRegister ? 'Crea il tuo account' : 'Bentornato',
                     textAlign: TextAlign.center,
                     style: const TextStyle(
-                      fontSize: 24,
-                      fontWeight: FontWeight.w800,
+                      fontSize: 22,
+                      letterSpacing: -.7,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
                   const SizedBox(height: 22),

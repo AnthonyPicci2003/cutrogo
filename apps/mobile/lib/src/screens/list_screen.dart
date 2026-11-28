@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 
 import '../data/content_repository.dart';
+import '../theme/app_theme.dart';
 import '../../main.dart';
 
 enum ListKind { businesses, events, places, services }
@@ -214,6 +215,7 @@ class _ContentTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
     final isEvent = kind == ListKind.events;
     final title = (row[isEvent ? 'title' : 'name'] ?? row['title'] ?? '')
         .toString();
@@ -226,19 +228,17 @@ class _ContentTile extends StatelessWidget {
                 '')
             .toString();
     final id = row['id'].toString();
-    return Card(
-      color: Colors.white,
-      margin: EdgeInsets.zero,
+    return GlassPanel(
       child: ListTile(
         contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
         leading: CircleAvatar(
-          backgroundColor: const Color(0xFFE2F2EF),
+          backgroundColor: colors.primary.withValues(alpha: .12),
           child: Icon(switch (kind) {
             ListKind.businesses => Icons.storefront_outlined,
             ListKind.events => Icons.event_outlined,
             ListKind.places => Icons.place_outlined,
             ListKind.services => Icons.support_agent_outlined,
-          }, color: const Color(0xFF087E75)),
+          }, color: colors.primary),
         ),
         title: Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
         subtitle: subtitle.isEmpty
@@ -313,8 +313,8 @@ class _ServicesScreen extends StatelessWidget {
                   padding: const EdgeInsets.all(16),
                   children: snapshot.data!
                       .map(
-                        (row) => Card(
-                          color: Colors.white,
+                        (row) => GlassPanel(
+                          margin: const EdgeInsets.only(bottom: 8),
                           child: ListTile(
                             title: Text(row['title'].toString()),
                             subtitle: Text(
