@@ -1,0 +1,813 @@
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../../main.dart';
+
+class BusinessDashboardScreen extends StatefulWidget {
+  const BusinessDashboardScreen({super.key});
+
+  @override
+  State<BusinessDashboardScreen> createState() =>
+      _BusinessDashboardScreenState();
+}
+
+class _BusinessDashboardScreenState extends State<BusinessDashboardScreen> {
+  late Future<List<Map<String, dynamic>>> _businesses;
+  bool _busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _businesses = _loadBusinesses();
+  }
+
+  Future<List<Map<String, dynamic>>> _loadBusinesses() async {
+    final client = supabaseOrNull;
+    final user = client?.auth.currentUser;
+    if (client == null || user == null) return [];
+    final rows = await client
+        .from('business_memberships')
+        .select(
+          'status,business:businesses(id,name,status,address,phone,description,logo_path)',
+        )
+        .eq('user_id', user.id)
+        .order('created_at', ascending: false);
+    return rows.map((row) {
+      final business = row['business'];
+      if (business is Map<String, dynamic>) {
+        return {...business, 'membership_status': row['status']};
+      }
+      return <String, dynamic>{
+        'name': 'Attività non più disponibile',
+        'membership_status': row['status'],
+      };
+    }).toList();
+  }
+
+  void _reload() => setState(() => _businesses = _loadBusinesses());
+
+  Future<void> _createRequest() async {
+    final client = supabaseOrNull;
+    final user = client?.auth.currentUser;
+    if (client == null || user == null) return;
+    setState(() => _busy = true);
+    try {
+      final categories = await client
+          .from('business_categories')
+          .select('id,name')
+          .eq('is_active', true)
+          .order('sort_order');
+      if (!mounted) return;
+      final form = await showDialog<_BusinessFormData>(
+        context: context,
+        builder: (context) => _BusinessRequestDialog(categories: categories),
+      );
+      if (form == null) return;
+      await client.rpc(
+        'submit_business_request',
+        params: {
+          'business_name': form.name,
+          'business_slug': _slugify(form.name),
+          'business_description': form.description,
+          'business_address': form.address,
+          'business_phone': form.phone,
+          'business_category_id': form.categoryId,
+        },
+      );
+      _showMessage(
+        'Richiesta inviata. Potrai gestire la scheda dopo la verifica.',
+      );
+      _reload();
+    } on PostgrestException catch (error) {
+      _showMessage('Richiesta non completata: ${error.message}');
+    } catch (error) {
+      _showMessage('Richiesta non completata: $error');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _requestAssociation() async {
+    final client = supabaseOrNull;
+    final user = client?.auth.currentUser;
+    if (client == null || user == null) return;
+    setState(() => _busy = true);
+    try {
+      final businesses = await client
+          .from('businesses')
+          .select('id,name,address')
+          .eq('status', 'published')
+          .order('name')
+          .limit(100);
+      if (!mounted) return;
+      if (businesses.isEmpty) {
+        _showMessage('Non ci sono attività pubblicate da richiedere.');
+        return;
+      }
+      final businessId = await showDialog<String>(
+        context: context,
+        builder: (context) => SimpleDialog(
+          title: const Text('Richiedi associazione'),
+          children: businesses
+              .map(
+                (business) => SimpleDialogOption(
+                  onPressed: () =>
+                      Navigator.pop(context, business['id'] as String),
+                  child: ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(business['name'].toString()),
+                    subtitle: Text(business['address']?.toString() ?? ''),
+                  ),
+                ),
+              )
+              .toList(),
+        ),
+      );
+      if (businessId == null) return;
+      await client.rpc(
+        'request_business_membership',
+        params: {'target_business_id': businessId},
+      );
+      _showMessage('Richiesta di associazione inviata per la verifica.');
+      _reload();
+    } on PostgrestException catch (error) {
+      _showMessage('Richiesta non completata: ${error.message}');
+    } catch (error) {
+      _showMessage('Richiesta non completata: $error');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  String _slugify(String value) => value
+      .toLowerCase()
+      .trim()
+      .replaceAll(RegExp(r'[^a-z0-9]+'), '-')
+      .replaceAll(RegExp(r'^-|-$'), '');
+
+  void _showMessage(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final client = supabaseOrNull;
+    if (client?.auth.currentUser == null) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('Area attività')),
+        body: Center(
+          child: FilledButton(
+            onPressed: () => context.go('/auth'),
+            child: const Text('Accedi per continuare'),
+          ),
+        ),
+      );
+    }
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Area attività'),
+        actions: [
+          IconButton(
+            tooltip: 'Richiedi associazione a un’attività esistente',
+            onPressed: _busy ? null : _requestAssociation,
+            icon: const Icon(Icons.link),
+          ),
+        ],
+      ),
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: _busy ? null : _createRequest,
+        icon: const Icon(Icons.add_business),
+        label: const Text('Invia richiesta'),
+      ),
+      body: FutureBuilder<List<Map<String, dynamic>>>(
+        future: _businesses,
+        builder: (context, snapshot) {
+          if (snapshot.hasError) {
+            return Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Text(
+                  'Impossibile caricare le schede: ${snapshot.error}',
+                ),
+              ),
+            );
+          }
+          if (!snapshot.hasData) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          if (snapshot.data!.isEmpty) {
+            return const Center(
+              child: Padding(
+                padding: EdgeInsets.all(32),
+                child: Text(
+                  'Non hai ancora richieste o schede. Invia una richiesta per creare una nuova attività.',
+                  textAlign: TextAlign.center,
+                ),
+              ),
+            );
+          }
+          return ListView(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
+            children: snapshot.data!
+                .map(
+                  (business) => _BusinessCard(
+                    business: business,
+                    onUpdated: _reload,
+                    onMessage: _showMessage,
+                  ),
+                )
+                .toList(),
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _BusinessCard extends StatelessWidget {
+  const _BusinessCard({
+    required this.business,
+    required this.onUpdated,
+    required this.onMessage,
+  });
+
+  final Map<String, dynamic> business;
+  final VoidCallback onUpdated;
+  final ValueChanged<String> onMessage;
+
+  String get _status => business['membership_status'] == 'pending'
+      ? 'In revisione'
+      : switch (business['status']) {
+          'pending' => 'In revisione',
+          'published' => 'Pubblicata',
+          'suspended' => 'Sospesa',
+          'archived' => 'Archiviata',
+          _ => 'Bozza',
+        };
+
+  @override
+  Widget build(BuildContext context) {
+    final canEdit =
+        business['membership_status'] == 'active' &&
+        (business['status'] == 'published' || business['status'] == 'draft');
+    return Card(
+      color: Colors.white,
+      child: ListTile(
+        title: Text(business['name'].toString()),
+        subtitle: Text(
+          '$_status${business['address'] == null ? '' : ' · ${business['address']}'}',
+        ),
+        isThreeLine: true,
+        trailing: canEdit
+            ? PopupMenuButton<String>(
+                onSelected: (action) {
+                  if (action == 'edit') {
+                    _edit(context);
+                  } else if (action == 'image') {
+                    _uploadImage(context);
+                  } else {
+                    _manageHours(context);
+                  }
+                },
+                itemBuilder: (_) => const [
+                  PopupMenuItem(value: 'edit', child: Text('Modifica scheda')),
+                  PopupMenuItem(value: 'image', child: Text('Carica immagine')),
+                  PopupMenuItem(value: 'hours', child: Text('Gestisci orari')),
+                ],
+              )
+            : const Icon(Icons.hourglass_top, color: Color(0xFF8A5A00)),
+      ),
+    );
+  }
+
+  Future<void> _edit(BuildContext context) async {
+    final name = TextEditingController(text: business['name']?.toString());
+    final description = TextEditingController(
+      text: business['description']?.toString(),
+    );
+    final address = TextEditingController(
+      text: business['address']?.toString(),
+    );
+    final phone = TextEditingController(text: business['phone']?.toString());
+    final result = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Modifica scheda'),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: name,
+                decoration: const InputDecoration(labelText: 'Nome'),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: description,
+                decoration: const InputDecoration(labelText: 'Descrizione'),
+                maxLines: 3,
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: address,
+                decoration: const InputDecoration(labelText: 'Indirizzo'),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: phone,
+                decoration: const InputDecoration(labelText: 'Telefono'),
+                keyboardType: TextInputType.phone,
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Annulla'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Salva'),
+          ),
+        ],
+      ),
+    );
+    if (result == true) {
+      try {
+        await supabaseOrNull!
+            .from('businesses')
+            .update({
+              'name': name.text.trim(),
+              'description': description.text.trim(),
+              'address': address.text.trim(),
+              'phone': phone.text.trim(),
+            })
+            .eq('id', business['id']);
+        onMessage('Scheda aggiornata.');
+        onUpdated();
+      } catch (error) {
+        onMessage('Salvataggio non riuscito: $error');
+      }
+    }
+    name.dispose();
+    description.dispose();
+    address.dispose();
+    phone.dispose();
+  }
+
+  Future<void> _uploadImage(BuildContext context) async {
+    try {
+      final image = await ImagePicker().pickImage(source: ImageSource.gallery);
+      if (image == null) return;
+      final client = supabaseOrNull!;
+      final extension = image.name.split('.').last.toLowerCase();
+      if (!{'jpg', 'jpeg', 'png', 'webp'}.contains(extension)) {
+        onMessage('Formato non supportato. Usa JPG, PNG o WebP.');
+        return;
+      }
+      if (await File(image.path).length() > 10 * 1024 * 1024) {
+        onMessage('L’immagine supera il limite di 10 MB.');
+        return;
+      }
+      final path =
+          '${business['id']}/${DateTime.now().microsecondsSinceEpoch}.$extension';
+      await client.storage
+          .from('business-media')
+          .upload(path, File(image.path));
+      await client
+          .from('businesses')
+          .update({'logo_path': path})
+          .eq('id', business['id']);
+      await client.from('business_images').insert({
+        'business_id': business['id'],
+        'storage_path': path,
+        'alt_text': business['name'],
+      });
+      onMessage('Immagine caricata.');
+      onUpdated();
+    } catch (error) {
+      onMessage('Upload non riuscito: $error');
+    }
+  }
+
+  Future<void> _manageHours(BuildContext context) async {
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (context) => _HoursManager(
+        businessId: business['id'].toString(),
+        onMessage: onMessage,
+      ),
+    );
+    onUpdated();
+  }
+}
+
+class _BusinessRequestDialog extends StatefulWidget {
+  const _BusinessRequestDialog({required this.categories});
+
+  final List<Map<String, dynamic>> categories;
+
+  @override
+  State<_BusinessRequestDialog> createState() => _BusinessRequestDialogState();
+}
+
+class _BusinessRequestDialogState extends State<_BusinessRequestDialog> {
+  final _formKey = GlobalKey<FormState>();
+  final _name = TextEditingController();
+  final _description = TextEditingController();
+  final _address = TextEditingController();
+  final _phone = TextEditingController();
+  String? _categoryId;
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _description.dispose();
+    _address.dispose();
+    _phone.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Richiedi una scheda'),
+      content: Form(
+        key: _formKey,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextFormField(
+                controller: _name,
+                decoration: const InputDecoration(labelText: 'Nome attività'),
+                validator: (value) => value == null || value.trim().isEmpty
+                    ? 'Campo obbligatorio.'
+                    : null,
+              ),
+              const SizedBox(height: 10),
+              DropdownButtonFormField<String>(
+                initialValue: _categoryId,
+                decoration: const InputDecoration(labelText: 'Categoria'),
+                items: widget.categories
+                    .map(
+                      (category) => DropdownMenuItem<String>(
+                        value: category['id'].toString(),
+                        child: Text(category['name'].toString()),
+                      ),
+                    )
+                    .toList(),
+                onChanged: (value) => setState(() => _categoryId = value),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: _description,
+                decoration: const InputDecoration(labelText: 'Descrizione'),
+                maxLines: 3,
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: _address,
+                decoration: const InputDecoration(labelText: 'Indirizzo'),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: _phone,
+                decoration: const InputDecoration(labelText: 'Telefono'),
+                keyboardType: TextInputType.phone,
+              ),
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Annulla'),
+        ),
+        FilledButton(
+          onPressed: () {
+            if (!_formKey.currentState!.validate()) return;
+            Navigator.pop(
+              context,
+              _BusinessFormData(
+                name: _name.text.trim(),
+                description: _description.text.trim(),
+                address: _address.text.trim(),
+                phone: _phone.text.trim(),
+                categoryId: _categoryId,
+              ),
+            );
+          },
+          child: const Text('Invia'),
+        ),
+      ],
+    );
+  }
+}
+
+class _BusinessFormData {
+  const _BusinessFormData({
+    required this.name,
+    required this.description,
+    required this.address,
+    required this.phone,
+    required this.categoryId,
+  });
+
+  final String name;
+  final String description;
+  final String address;
+  final String phone;
+  final String? categoryId;
+}
+
+class _HoursManager extends StatefulWidget {
+  const _HoursManager({required this.businessId, required this.onMessage});
+
+  final String businessId;
+  final ValueChanged<String> onMessage;
+
+  @override
+  State<_HoursManager> createState() => _HoursManagerState();
+}
+
+class _HoursManagerState extends State<_HoursManager> {
+  late Future<List<Map<String, dynamic>>> _hours;
+
+  static const _days = [
+    'Domenica',
+    'Lunedì',
+    'Martedì',
+    'Mercoledì',
+    'Giovedì',
+    'Venerdì',
+    'Sabato',
+  ];
+
+  @override
+  void initState() {
+    super.initState();
+    _hours = _load();
+  }
+
+  Future<List<Map<String, dynamic>>> _load() async {
+    return await supabaseOrNull!
+        .from('business_hours')
+        .select('id,weekday,opens_at,closes_at,is_closed')
+        .eq('business_id', widget.businessId)
+        .order('weekday');
+  }
+
+  void _reload() => setState(() => _hours = _load());
+
+  Future<void> _add() async {
+    final value = await showDialog<_HoursValue>(
+      context: context,
+      builder: (context) => const _HoursDialog(),
+    );
+    if (value == null) return;
+    try {
+      await supabaseOrNull!.from('business_hours').insert({
+        'business_id': widget.businessId,
+        'weekday': value.weekday,
+        'opens_at': value.closed ? null : value.opensAt,
+        'closes_at': value.closed ? null : value.closesAt,
+        'is_closed': value.closed,
+      });
+      _reload();
+    } catch (error) {
+      widget.onMessage('Orario non salvato: $error');
+    }
+  }
+
+  Future<void> _delete(String id) async {
+    try {
+      await supabaseOrNull!.from('business_hours').delete().eq('id', id);
+      _reload();
+    } catch (error) {
+      widget.onMessage('Orario non eliminato: $error');
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return SafeArea(
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(
+          18,
+          18,
+          18,
+          MediaQuery.viewInsetsOf(context).bottom + 18,
+        ),
+        child: SizedBox(
+          height: MediaQuery.sizeOf(context).height * .65,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  const Expanded(
+                    child: Text(
+                      'Orari di apertura',
+                      style: TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Aggiungi fascia oraria',
+                    onPressed: _add,
+                    icon: const Icon(Icons.add_circle_outline),
+                  ),
+                ],
+              ),
+              Expanded(
+                child: FutureBuilder<List<Map<String, dynamic>>>(
+                  future: _hours,
+                  builder: (context, snapshot) {
+                    if (snapshot.hasError) {
+                      return Center(child: Text('Errore: ${snapshot.error}'));
+                    }
+                    if (!snapshot.hasData) {
+                      return const Center(child: CircularProgressIndicator());
+                    }
+                    if (snapshot.data!.isEmpty) {
+                      return const Center(
+                        child: Text('Nessun orario inserito.'),
+                      );
+                    }
+                    return ListView(
+                      children: snapshot.data!.map((row) {
+                        final day = _days[row['weekday'] as int];
+                        final label = row['is_closed'] == true
+                            ? 'Chiuso'
+                            : '${row['opens_at'].toString().substring(0, 5)} – ${row['closes_at'].toString().substring(0, 5)}';
+                        return ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          title: Text(day),
+                          subtitle: Text(label),
+                          trailing: IconButton(
+                            tooltip: 'Rimuovi fascia',
+                            onPressed: () => _delete(row['id'].toString()),
+                            icon: const Icon(Icons.delete_outline),
+                          ),
+                        );
+                      }).toList(),
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _HoursDialog extends StatefulWidget {
+  const _HoursDialog();
+
+  @override
+  State<_HoursDialog> createState() => _HoursDialogState();
+}
+
+class _HoursDialogState extends State<_HoursDialog> {
+  int _weekday = 1;
+  TimeOfDay? _opens;
+  TimeOfDay? _closes;
+  bool _closed = false;
+  String? _error;
+
+  String _format(TimeOfDay? time) =>
+      time == null ? 'Scegli orario' : time.format(context);
+
+  Future<void> _selectTime(bool isOpen) async {
+    final selected = await showTimePicker(
+      context: context,
+      initialTime: isOpen
+          ? (_opens ?? const TimeOfDay(hour: 9, minute: 0))
+          : (_closes ?? const TimeOfDay(hour: 18, minute: 0)),
+    );
+    if (selected == null) return;
+    setState(() {
+      if (isOpen) {
+        _opens = selected;
+      } else {
+        _closes = selected;
+      }
+      _error = null;
+    });
+  }
+
+  void _submit() {
+    if (!_closed && (_opens == null || _closes == null)) {
+      setState(() => _error = 'Seleziona entrambi gli orari.');
+      return;
+    }
+    if (!_closed &&
+        (_opens!.hour * 60 + _opens!.minute) >=
+            (_closes!.hour * 60 + _closes!.minute)) {
+      setState(() => _error = 'L’orario di chiusura deve essere successivo.');
+      return;
+    }
+    String? toDatabaseTime(TimeOfDay? time) => time == null
+        ? null
+        : '${time.hour.toString().padLeft(2, '0')}:${time.minute.toString().padLeft(2, '0')}:00';
+    Navigator.pop(
+      context,
+      _HoursValue(
+        weekday: _weekday,
+        opensAt: toDatabaseTime(_opens),
+        closesAt: toDatabaseTime(_closes),
+        closed: _closed,
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Aggiungi orario'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          DropdownButtonFormField<int>(
+            initialValue: _weekday,
+            decoration: const InputDecoration(labelText: 'Giorno'),
+            items: const [
+              DropdownMenuItem(value: 0, child: Text('Domenica')),
+              DropdownMenuItem(value: 1, child: Text('Lunedì')),
+              DropdownMenuItem(value: 2, child: Text('Martedì')),
+              DropdownMenuItem(value: 3, child: Text('Mercoledì')),
+              DropdownMenuItem(value: 4, child: Text('Giovedì')),
+              DropdownMenuItem(value: 5, child: Text('Venerdì')),
+              DropdownMenuItem(value: 6, child: Text('Sabato')),
+            ],
+            onChanged: (value) => setState(() => _weekday = value ?? 1),
+          ),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Giorno di chiusura'),
+            value: _closed,
+            onChanged: (value) => setState(() => _closed = value),
+          ),
+          if (!_closed)
+            Row(
+              children: [
+                Expanded(
+                  child: TextButton(
+                    onPressed: () => _selectTime(true),
+                    child: Text('Apre: ${_format(_opens)}'),
+                  ),
+                ),
+                Expanded(
+                  child: TextButton(
+                    onPressed: () => _selectTime(false),
+                    child: Text('Chiude: ${_format(_closes)}'),
+                  ),
+                ),
+              ],
+            ),
+          if (_error != null)
+            Text(
+              _error!,
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
+            ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Annulla'),
+        ),
+        FilledButton(onPressed: _submit, child: const Text('Salva')),
+      ],
+    );
+  }
+}
+
+class _HoursValue {
+  const _HoursValue({
+    required this.weekday,
+    required this.opensAt,
+    required this.closesAt,
+    required this.closed,
+  });
+
+  final int weekday;
+  final String? opensAt;
+  final String? closesAt;
+  final bool closed;
+}

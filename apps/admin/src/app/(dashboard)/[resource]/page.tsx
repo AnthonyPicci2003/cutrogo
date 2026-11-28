@@ -1,0 +1,113 @@
+import { notFound } from "next/navigation";
+
+import { ResourceManager } from "@/components/resource-manager";
+import {
+  getResourceDefinition,
+  type ResourceOption,
+} from "@/lib/resources";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
+
+type ResourcePageProps = {
+  params: Promise<{ resource: string }>;
+};
+
+const sourceTables: Record<string, { table: string; labelField: string }> = {
+  municipalities: { table: "municipalities", labelField: "name" },
+  "business-categories": {
+    table: "business_categories",
+    labelField: "name",
+  },
+  "event-categories": { table: "event_categories", labelField: "name" },
+  businesses: { table: "businesses", labelField: "name" },
+};
+
+export default async function ResourcePage({ params }: ResourcePageProps) {
+  const { resource } = await params;
+  const definition = getResourceDefinition(resource);
+  if (!definition) notFound();
+
+  const supabase = await createSupabaseServerClient();
+  if (!supabase) {
+    return (
+      <section className="panel empty-state">
+        Collega Supabase per gestire i contenuti.
+      </section>
+    );
+  }
+
+  const { data: records, error } = await supabase
+    .from(definition.table)
+    .select("*")
+    .order(definition.orderField)
+    .limit(100);
+  if (error) throw error;
+
+  const sourceNames = [
+    ...new Set(
+      definition.fields
+        .map((field) => field.source)
+        .filter((source): source is string => Boolean(source)),
+    ),
+  ];
+  const options: Record<string, ResourceOption[]> = {};
+  for (const source of sourceNames) {
+    const sourceDefinition = sourceTables[source];
+    if (!sourceDefinition) continue;
+    const { data, error: sourceError } = await supabase
+      .from(sourceDefinition.table)
+      .select("*")
+      .limit(500);
+    if (sourceError) throw sourceError;
+    options[source] = (data ?? []).map((row) => ({
+      value: String(row.id),
+      label: String(row[sourceDefinition.labelField]),
+    }));
+  }
+
+  let eventCategoriesByEvent: Record<string, string[]> = {};
+  if (resource === "events") {
+    const { data, error: linksError } = await supabase
+      .from("event_category_links")
+      .select("event_id,category_id");
+    if (linksError) throw linksError;
+    eventCategoriesByEvent = (data ?? []).reduce<Record<string, string[]>>(
+      (result, link) => {
+        result[link.event_id] ??= [];
+        result[link.event_id].push(link.category_id);
+        return result;
+      },
+      {},
+    );
+    if (!options["event-categories"]) {
+      const { data: categories, error: categoriesError } = await supabase
+        .from("event_categories")
+        .select("id,name")
+        .eq("is_active", true);
+      if (categoriesError) throw categoriesError;
+      options["event-categories"] = (categories ?? []).map((category) => ({
+        value: String(category.id),
+        label: String(category.name),
+      }));
+    }
+  }
+
+  return (
+    <>
+      <header className="page-heading">
+        <div>
+          <p className="eyebrow">Catalogo CutroGo</p>
+          <h1>{definition.title}</h1>
+          <p className="muted">
+            Crea, aggiorna e pubblica contenuti collegati al backend.
+          </p>
+        </div>
+      </header>
+      <ResourceManager
+        resource={resource}
+        records={records ?? []}
+        options={options}
+        eventCategoriesByEvent={eventCategoriesByEvent}
+      />
+    </>
+  );
+}

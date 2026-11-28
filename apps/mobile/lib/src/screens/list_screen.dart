@@ -1,0 +1,334 @@
+import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+
+import '../data/content_repository.dart';
+import '../../main.dart';
+
+enum ListKind { businesses, events, places, services }
+
+class ListScreen extends StatefulWidget {
+  const ListScreen.businesses({super.key}) : kind = ListKind.businesses;
+  const ListScreen.events({super.key}) : kind = ListKind.events;
+  const ListScreen.discover({super.key}) : kind = ListKind.places;
+
+  final ListKind kind;
+
+  @override
+  State<ListScreen> createState() => _ListScreenState();
+}
+
+class _ListScreenState extends State<ListScreen> {
+  final _search = TextEditingController();
+  late Future<List<Map<String, dynamic>>> _items;
+  late Future<List<Map<String, dynamic>>> _categories;
+  String? _categoryId;
+
+  String get _title => switch (widget.kind) {
+    ListKind.businesses => 'Attività',
+    ListKind.events => 'Eventi',
+    ListKind.places => 'Scopri Cutro',
+    ListKind.services => 'Servizi utili',
+  };
+
+  @override
+  void initState() {
+    super.initState();
+    _items = _load();
+    _categories = _loadCategories();
+  }
+
+  Future<List<Map<String, dynamic>>> _loadCategories() async {
+    final client = supabaseOrNull;
+    if (client == null) return [];
+    return await client
+        .from('business_categories')
+        .select('id,name')
+        .eq('is_active', true)
+        .order('sort_order');
+  }
+
+  Future<List<Map<String, dynamic>>> _load() async {
+    final repository = contentRepository;
+    if (repository == null) return [];
+    return switch (widget.kind) {
+      ListKind.businesses => repository.listBusinesses(
+        search: _search.text,
+        categoryId: _categoryId,
+      ),
+      ListKind.events => repository.listEvents(search: _search.text),
+      ListKind.places => repository.listPlaces(search: _search.text),
+      ListKind.services => repository.listServices(search: _search.text),
+    };
+  }
+
+  Future<void> _refresh() async {
+    final next = _load();
+    setState(() => _items = next);
+    await next;
+  }
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final hasBackend = contentRepository != null;
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(
+          _title,
+          style: const TextStyle(fontWeight: FontWeight.w800),
+        ),
+      ),
+      body: Column(
+        children: [
+          if (widget.kind == ListKind.places)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+              child: OutlinedButton.icon(
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const _ServicesScreen(),
+                  ),
+                ),
+                icon: const Icon(Icons.health_and_safety_outlined),
+                label: const Text('Consulta i servizi utili'),
+              ),
+            ),
+          if (widget.kind == ListKind.businesses && hasBackend)
+            FutureBuilder<List<Map<String, dynamic>>>(
+              future: _categories,
+              builder: (context, snapshot) {
+                if (snapshot.hasError) {
+                  return Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: Text('Categorie non disponibili: ${snapshot.error}'),
+                  );
+                }
+                return Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                  child: DropdownButtonFormField<String?>(
+                    initialValue: _categoryId,
+                    decoration: const InputDecoration(labelText: 'Categoria'),
+                    items: [
+                      const DropdownMenuItem<String?>(
+                        value: null,
+                        child: Text('Tutte le categorie'),
+                      ),
+                      ...?snapshot.data?.map(
+                        (category) => DropdownMenuItem<String?>(
+                          value: category['id'].toString(),
+                          child: Text(category['name'].toString()),
+                        ),
+                      ),
+                    ],
+                    onChanged: (value) {
+                      setState(() {
+                        _categoryId = value;
+                        _items = _load();
+                      });
+                    },
+                  ),
+                );
+              },
+            ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+            child: TextField(
+              controller: _search,
+              onSubmitted: (_) => _refresh(),
+              textInputAction: TextInputAction.search,
+              decoration: InputDecoration(
+                hintText: 'Cerca',
+                prefixIcon: const Icon(Icons.search),
+                suffixIcon: IconButton(
+                  tooltip: 'Cerca',
+                  onPressed: _refresh,
+                  icon: const Icon(Icons.arrow_forward),
+                ),
+              ),
+            ),
+          ),
+          Expanded(
+            child: !hasBackend
+                ? const _EmptyState(
+                    icon: Icons.cloud_off_outlined,
+                    title: 'Backend non configurato',
+                    message:
+                        'Collega Supabase per consultare i contenuti pubblicati.',
+                  )
+                : FutureBuilder<List<Map<String, dynamic>>>(
+                    future: _items,
+                    builder: (context, snapshot) {
+                      if (snapshot.hasError) {
+                        return _EmptyState(
+                          icon: Icons.error_outline,
+                          title: 'Caricamento non riuscito',
+                          message: snapshot.error.toString(),
+                          action: TextButton(
+                            onPressed: _refresh,
+                            child: const Text('Riprova'),
+                          ),
+                        );
+                      }
+                      if (!snapshot.hasData) {
+                        return const Center(child: CircularProgressIndicator());
+                      }
+                      if (snapshot.data!.isEmpty) {
+                        return const _EmptyState(
+                          icon: Icons.search_off,
+                          title: 'Nessun risultato',
+                          message:
+                              'Prova a cambiare la ricerca oppure torna più tardi.',
+                        );
+                      }
+                      return RefreshIndicator(
+                        onRefresh: _refresh,
+                        child: ListView.separated(
+                          padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
+                          itemCount: snapshot.data!.length,
+                          separatorBuilder: (_, _) => const SizedBox(height: 8),
+                          itemBuilder: (context, index) {
+                            final row = snapshot.data![index];
+                            return _ContentTile(kind: widget.kind, row: row);
+                          },
+                        ),
+                      );
+                    },
+                  ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ContentTile extends StatelessWidget {
+  const _ContentTile({required this.kind, required this.row});
+
+  final ListKind kind;
+  final Map<String, dynamic> row;
+
+  @override
+  Widget build(BuildContext context) {
+    final isEvent = kind == ListKind.events;
+    final title = (row[isEvent ? 'title' : 'name'] ?? row['title'] ?? '')
+        .toString();
+    final subtitle =
+        (row['short_description'] ??
+                row['summary'] ??
+                row['description'] ??
+                row['address'] ??
+                row['category'] ??
+                '')
+            .toString();
+    final id = row['id'].toString();
+    return Card(
+      color: Colors.white,
+      margin: EdgeInsets.zero,
+      child: ListTile(
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+        leading: CircleAvatar(
+          backgroundColor: const Color(0xFFE2F2EF),
+          child: Icon(switch (kind) {
+            ListKind.businesses => Icons.storefront_outlined,
+            ListKind.events => Icons.event_outlined,
+            ListKind.places => Icons.place_outlined,
+            ListKind.services => Icons.support_agent_outlined,
+          }, color: const Color(0xFF087E75)),
+        ),
+        title: Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
+        subtitle: subtitle.isEmpty
+            ? null
+            : Text(subtitle, maxLines: 2, overflow: TextOverflow.ellipsis),
+        trailing: const Icon(Icons.chevron_right),
+        onTap: () => context.push('/detail/${kind.name}/$id'),
+      ),
+    );
+  }
+}
+
+class _EmptyState extends StatelessWidget {
+  const _EmptyState({
+    required this.icon,
+    required this.title,
+    required this.message,
+    this.action,
+  });
+
+  final IconData icon;
+  final String title;
+  final String message;
+  final Widget? action;
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(30),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 38, color: Theme.of(context).colorScheme.primary),
+            const SizedBox(height: 12),
+            Text(title, style: const TextStyle(fontWeight: FontWeight.w800)),
+            const SizedBox(height: 6),
+            Text(message, textAlign: TextAlign.center),
+            ?action,
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ServicesScreen extends StatelessWidget {
+  const _ServicesScreen();
+
+  @override
+  Widget build(BuildContext context) {
+    final repository = contentRepository;
+    return Scaffold(
+      appBar: AppBar(title: const Text('Servizi utili')),
+      body: repository == null
+          ? const Center(child: Text('Backend non configurato.'))
+          : FutureBuilder<List<Map<String, dynamic>>>(
+              future: repository.listServices(),
+              builder: (context, snapshot) {
+                if (snapshot.hasError) {
+                  return Center(child: Text('Errore: ${snapshot.error}'));
+                }
+                if (!snapshot.hasData) {
+                  return const Center(child: CircularProgressIndicator());
+                }
+                if (snapshot.data!.isEmpty) {
+                  return const Center(
+                    child: Text('Nessun servizio pubblicato.'),
+                  );
+                }
+                return ListView(
+                  padding: const EdgeInsets.all(16),
+                  children: snapshot.data!
+                      .map(
+                        (row) => Card(
+                          color: Colors.white,
+                          child: ListTile(
+                            title: Text(row['title'].toString()),
+                            subtitle: Text(
+                              '${row['category'] ?? ''}${row['description'] == null ? '' : '\n${row['description']}'}',
+                            ),
+                            isThreeLine: row['description'] != null,
+                            leading: const Icon(Icons.local_hospital_outlined),
+                          ),
+                        ),
+                      )
+                      .toList(),
+                );
+              },
+            ),
+    );
+  }
+}
