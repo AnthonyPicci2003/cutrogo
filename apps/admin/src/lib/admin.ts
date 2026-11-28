@@ -7,7 +7,9 @@ export async function getAdminSession() {
   if (!supabase) return null;
 
   const { data: userData, error: userError } = await supabase.auth.getUser();
-  if (userError) throw userError;
+  if (userError && userError.name !== "AuthSessionMissingError") {
+    throw userError;
+  }
   if (!userData.user) return null;
 
   const { data: isAdmin, error: roleError } =
@@ -38,7 +40,9 @@ export async function requireAdminPage() {
   if (!supabase) return { state: "unconfigured" as const };
 
   const { data: userData, error: userError } = await supabase.auth.getUser();
-  if (userError) throw userError;
+  if (userError && userError.name !== "AuthSessionMissingError") {
+    throw userError;
+  }
   if (!userData.user) redirect("/login");
 
   const { data: isAdmin, error: roleError } =

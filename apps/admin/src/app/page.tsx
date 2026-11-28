@@ -16,6 +16,6 @@ async function HomeRedirect(): Promise<never> {
   if (!supabase) redirect("/login");
 
   const { data, error } = await supabase.auth.getUser();
-  if (error) throw error;
+  if (error && error.name !== "AuthSessionMissingError") throw error;
   redirect(data.user ? "/dashboard" : "/login");
 }
