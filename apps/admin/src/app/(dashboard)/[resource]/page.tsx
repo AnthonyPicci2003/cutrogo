@@ -12,15 +12,16 @@ type ResourcePageProps = {
   params: Promise<{ resource: string }>;
 };
 
-const sourceTables: Record<string, { table: string; labelField: string }> = {
-  municipalities: { table: "municipalities", labelField: "name" },
+const sourceTables: Record<string, { table: string }> = {
+  municipalities: { table: "municipalities" },
   "business-categories": {
     table: "business_categories",
-    labelField: "name",
   },
-  "event-categories": { table: "event_categories", labelField: "name" },
-  businesses: { table: "businesses", labelField: "name" },
+  "event-categories": { table: "event_categories" },
+  businesses: { table: "businesses" },
 };
+
+export const instant = false;
 
 export default async function ResourcePage({ params }: ResourcePageProps) {
   await connection();
@@ -37,21 +38,22 @@ export default async function ResourcePage({ params }: ResourcePageProps) {
     );
   }
 
-  const { data: records, error } = await supabase
+  const selectedFields = new Set([
+    "id",
+    ...definition.fields.map((field) => field.name),
+    ...(definition.table === "business_hours" ? [] : ["updated_at"]),
+  ]);
+  const { data: rows, error } = await supabase
     .from(definition.table)
-    .select(
-      [
-        ...new Set([
-          "id",
-          ...definition.fields.map((field) => field.name),
-          "created_at",
-          "updated_at",
-        ]),
-      ].join(","),
-    )
+    .select("*")
     .order(definition.orderField)
     .limit(100);
   if (error) throw error;
+  const records = (rows ?? []).map((row) =>
+    Object.fromEntries(
+      Object.entries(row).filter(([field]) => selectedFields.has(field)),
+    ),
+  );
 
   const sourceNames = [
     ...new Set(
@@ -66,12 +68,12 @@ export default async function ResourcePage({ params }: ResourcePageProps) {
     if (!sourceDefinition) continue;
     const { data, error: sourceError } = await supabase
       .from(sourceDefinition.table)
-      .select(`id,${sourceDefinition.labelField}`)
+      .select("id,name")
       .limit(500);
     if (sourceError) throw sourceError;
     options[source] = (data ?? []).map((row) => ({
       value: String(row.id),
-      label: String(row[sourceDefinition.labelField]),
+      label: String(row.name),
     }));
   }
 
