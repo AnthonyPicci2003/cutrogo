@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Suspense } from "react";
 import { connection } from "next/server";
 
 import { createSupabaseServerClient } from "@/lib/supabase/server";
@@ -10,7 +11,49 @@ const collections = [
   { title: "Servizi utili", table: "useful_services", href: "/services" },
 ] as const;
 
-export default async function DashboardPage() {
+export default function DashboardPage() {
+  return (
+    <>
+      <header className="page-heading">
+        <div>
+          <p className="eyebrow">Pannello di controllo</p>
+          <h1>Buongiorno</h1>
+          <p className="muted">
+            Contenuti e richieste editoriali in un unico posto.
+          </p>
+        </div>
+        <Link className="button button-primary" href="/businesses">
+          Gestisci contenuti
+        </Link>
+      </header>
+      <Suspense
+        fallback={
+          <section className="panel empty-state" aria-live="polite">
+            Caricamento della panoramica…
+          </section>
+        }
+      >
+        <DashboardStats />
+      </Suspense>
+      <section className="panel welcome-panel">
+        <div>
+          <p className="eyebrow">Prossimo passo</p>
+          <h2>Costruiamo il catalogo locale</h2>
+          <p className="muted">
+            Crea schede accurate, aggiungi le fonti e pubblica solo contenuti
+            verificati. Le modifiche vengono salvate in Supabase.
+          </p>
+        </div>
+        <div className="welcome-links">
+          <Link href="/requests">Esamina richieste →</Link>
+          <Link href="/events">Aggiungi un evento →</Link>
+        </div>
+      </section>
+    </>
+  );
+}
+
+async function DashboardStats() {
   await connection();
   const supabase = await createSupabaseServerClient();
   if (!supabase) {
@@ -34,47 +77,19 @@ export default async function DashboardPage() {
   if (requests.error) throw requests.error;
 
   return (
-    <>
-      <header className="page-heading">
-        <div>
-          <p className="eyebrow">Pannello di controllo</p>
-          <h1>Buongiorno</h1>
-          <p className="muted">
-            Contenuti e richieste editoriali in un unico posto.
-          </p>
-        </div>
-        <Link className="button button-primary" href="/businesses">
-          Gestisci contenuti
+    <section className="stats-grid">
+      {collections.map((item, index) => (
+        <Link className="stat-card panel" href={item.href} key={item.table}>
+          <span className="stat-label">{item.title}</span>
+          <strong>{counts[index]}</strong>
+          <span className="muted tiny">record nel catalogo</span>
         </Link>
-      </header>
-      <section className="stats-grid">
-        {collections.map((item, index) => (
-          <Link className="stat-card panel" href={item.href} key={item.table}>
-            <span className="stat-label">{item.title}</span>
-            <strong>{counts[index]}</strong>
-            <span className="muted tiny">record nel catalogo</span>
-          </Link>
-        ))}
-        <Link className="stat-card stat-highlight" href="/requests">
-          <span className="stat-label">Richieste in revisione</span>
-          <strong>{requests.count ?? 0}</strong>
-          <span className="tiny">Verifica richieste attività</span>
-        </Link>
-      </section>
-      <section className="panel welcome-panel">
-        <div>
-          <p className="eyebrow">Prossimo passo</p>
-          <h2>Costruiamo il catalogo locale</h2>
-          <p className="muted">
-            Crea schede accurate, aggiungi le fonti e pubblica solo contenuti
-            verificati. Le modifiche vengono salvate in Supabase.
-          </p>
-        </div>
-        <div className="welcome-links">
-          <Link href="/requests">Esamina richieste →</Link>
-          <Link href="/events">Aggiungi un evento →</Link>
-        </div>
-      </section>
-    </>
+      ))}
+      <Link className="stat-card stat-highlight" href="/requests">
+        <span className="stat-label">Richieste in revisione</span>
+        <strong>{requests.count ?? 0}</strong>
+        <span className="tiny">Verifica richieste attività</span>
+      </Link>
+    </section>
   );
 }
