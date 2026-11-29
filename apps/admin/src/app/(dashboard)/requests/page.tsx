@@ -1,5 +1,6 @@
 import { MembershipReview } from "@/components/membership-review";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { connection } from "next/server";
 
 type BusinessInfo = {
   id: string;
@@ -14,6 +15,7 @@ type ProfileInfo = {
 };
 
 export default async function RequestsPage() {
+  await connection();
   const supabase = await createSupabaseServerClient();
   if (!supabase) {
     return <section className="panel empty-state">Collega Supabase per consultare le richieste.</section>;

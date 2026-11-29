@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { connection } from "next/server";
 
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
@@ -10,6 +11,7 @@ const collections = [
 ] as const;
 
 export default async function DashboardPage() {
+  await connection();
   const supabase = await createSupabaseServerClient();
   if (!supabase) {
     return <section className="panel empty-state">Collega Supabase per caricare la panoramica.</section>;

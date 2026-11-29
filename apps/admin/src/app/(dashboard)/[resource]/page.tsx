@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { connection } from "next/server";
 
 import { ResourceManager } from "@/components/resource-manager";
 import {
@@ -22,6 +23,7 @@ const sourceTables: Record<string, { table: string; labelField: string }> = {
 };
 
 export default async function ResourcePage({ params }: ResourcePageProps) {
+  await connection();
   const { resource } = await params;
   const definition = getResourceDefinition(resource);
   if (!definition) notFound();

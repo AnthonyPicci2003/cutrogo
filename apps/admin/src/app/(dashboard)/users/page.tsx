@@ -1,6 +1,7 @@
 import { RoleManager } from "@/components/role-manager";
 import { getAdminSession } from "@/lib/admin";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { connection } from "next/server";
 
 type UserRole = {
   user_id: string;
@@ -14,6 +15,7 @@ type Profile = {
 };
 
 export default async function UsersPage() {
+  await connection();
   const session = await getAdminSession();
   const supabase = await createSupabaseServerClient();
   if (!session || !supabase) {
