@@ -39,7 +39,16 @@ export default async function ResourcePage({ params }: ResourcePageProps) {
 
   const { data: records, error } = await supabase
     .from(definition.table)
-    .select("*")
+    .select(
+      [
+        ...new Set([
+          "id",
+          ...definition.fields.map((field) => field.name),
+          "created_at",
+          "updated_at",
+        ]),
+      ].join(","),
+    )
     .order(definition.orderField)
     .limit(100);
   if (error) throw error;
@@ -57,7 +66,7 @@ export default async function ResourcePage({ params }: ResourcePageProps) {
     if (!sourceDefinition) continue;
     const { data, error: sourceError } = await supabase
       .from(sourceDefinition.table)
-      .select("*")
+      .select(`id,${sourceDefinition.labelField}`)
       .limit(500);
     if (sourceError) throw sourceError;
     options[source] = (data ?? []).map((row) => ({

@@ -39,7 +39,22 @@ class _DetailScreenState extends State<DetailScreen> {
   Future<Map<String, dynamic>> _load() async {
     final client = supabaseOrNull;
     if (client == null) throw StateError('Backend non configurato.');
-    return await client.from(_table).select().eq('id', widget.id).single();
+    final columns = switch (widget.kind) {
+      'businesses' =>
+        'id,name,slug,short_description,description,logo_path,address,phone,email,website_url,whatsapp_number,latitude,longitude,status',
+      'events' =>
+        'id,title,slug,summary,description,cover_path,starts_at,ends_at,venue_name,address,latitude,longitude,organizer_name,contact_url,price_label,status',
+      'places' =>
+        'id,name,slug,description,cover_path,address,latitude,longitude,website_url,status',
+      'services' =>
+        'id,title,category,description,phone,website_url,address,source_url,verified_at,status',
+      _ => throw StateError('Tipo di contenuto non valido.'),
+    };
+    return await client
+        .from(_table)
+        .select(columns)
+        .eq('id', widget.id)
+        .single();
   }
 
   Future<void> _loadFavorite() async {
