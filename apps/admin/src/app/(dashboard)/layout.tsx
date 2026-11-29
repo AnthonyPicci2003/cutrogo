@@ -4,20 +4,8 @@ import { redirect } from "next/navigation";
 import { connection } from "next/server";
 
 import { signOut } from "@/app/actions/auth";
+import { AdminNavigation } from "@/components/admin-navigation";
 import { requireAdminPage } from "@/lib/admin";
-
-const navigation = [
-  { href: "/dashboard", label: "Panoramica" },
-  { href: "/requests", label: "Richieste titolari" },
-  { href: "/businesses", label: "Attività" },
-  { href: "/business-hours", label: "Orari attività" },
-  { href: "/business-categories", label: "Categorie attività" },
-  { href: "/events", label: "Eventi" },
-  { href: "/event-categories", label: "Categorie eventi" },
-  { href: "/places", label: "Luoghi" },
-  { href: "/services", label: "Servizi utili" },
-  { href: "/users", label: "Utenti e ruoli" },
-];
 
 export default function DashboardLayout({
   children,
@@ -64,13 +52,7 @@ async function ProtectedDashboard({
             CutroGo <small>Admin</small>
           </span>
         </Link>
-        <nav className="side-nav" aria-label="Navigazione amministrazione">
-          {navigation.map((item) => (
-            <Link href={item.href} key={item.href}>
-              {item.label}
-            </Link>
-          ))}
-        </nav>
+        <AdminNavigation />
         <div className="sidebar-footer">
           <span>{auth.user.email}</span>
           <form action={signOut}>

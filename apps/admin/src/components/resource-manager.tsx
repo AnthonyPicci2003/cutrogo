@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 
 import { deleteResource, saveResource } from "@/app/actions/resources";
 import {
@@ -77,9 +77,64 @@ export function ResourceManager({
   const [values, setValues] = useState<Record<string, string>>({});
   const [eventCategoryIds, setEventCategoryIds] = useState<string[]>([]);
   const [message, setMessage] = useState("");
+  const [search, setSearch] = useState("");
+  const [eventFilter, setEventFilter] = useState("all");
+  const [currentTime, setCurrentTime] = useState(0);
+
+  useEffect(() => {
+    const frame = window.requestAnimationFrame(() => {
+      setCurrentTime(Date.now());
+    });
+
+    return () => window.cancelAnimationFrame(frame);
+  }, []);
 
   if (!definition) return null;
   const fields = definition.fields;
+  const isEventList = resource === "events";
+  const now = currentTime;
+  const matchingRecords = records.filter((record) => {
+    const status = String(record.status ?? "");
+    const startsAt = new Date(String(record.starts_at ?? "")).getTime();
+    const isPast = Number.isFinite(startsAt) && startsAt < now;
+    const matchesFilter =
+      eventFilter === "all" ||
+      (eventFilter === "draft" && status === "draft") ||
+      (eventFilter === "published" && status === "published") ||
+      (eventFilter === "past" && isPast);
+    const query = search.trim().toLocaleLowerCase("it-IT");
+    const searchableText = isEventList
+      ? [record.title, record.venue_name, record.address, record.summary]
+          .map((value) => String(value ?? ""))
+          .join(" ")
+      : Object.values(record)
+          .map((value) => String(value ?? ""))
+          .join(" ");
+
+    return (
+      matchesFilter &&
+      (!query || searchableText.toLocaleLowerCase("it-IT").includes(query))
+    );
+  });
+  const visibleRecords = isEventList
+    ? [...matchingRecords].sort((first, second) => {
+        const firstDate = new Date(String(first.starts_at ?? "")).getTime();
+        const secondDate = new Date(String(second.starts_at ?? "")).getTime();
+        const firstPast = firstDate < now;
+        const secondPast = secondDate < now;
+        if (firstPast !== secondPast) return firstPast ? 1 : -1;
+        return firstPast ? secondDate - firstDate : firstDate - secondDate;
+      })
+    : matchingRecords;
+  const eventFilterCounts = {
+    all: records.length,
+    draft: records.filter((record) => record.status === "draft").length,
+    published: records.filter((record) => record.status === "published").length,
+    past: records.filter((record) => {
+      const startsAt = new Date(String(record.starts_at ?? "")).getTime();
+      return Number.isFinite(startsAt) && startsAt < now;
+    }).length,
+  };
 
   function startCreate() {
     setEditing(null);
@@ -244,35 +299,113 @@ export function ResourceManager({
       <section className="panel resource-list">
         <div className="resource-list-header">
           <div>
-            <strong>{records.length} record</strong>
+            <strong>
+              {isEventList
+                ? `${visibleRecords.length} ${visibleRecords.length === 1 ? "evento" : "eventi"}`
+                : `${visibleRecords.length} record`}
+            </strong>
             <div className="muted tiny">Massimo 100 voci mostrate</div>
           </div>
-          <button className="text-button" onClick={startCreate} type="button">
-            + Nuovo
+          <button className="button button-secondary" onClick={startCreate} type="button">
+            Nuovo {isEventList ? "evento" : "record"}
           </button>
         </div>
+        {isEventList && (
+          <div className="event-list-tools">
+            <div className="event-filters" aria-label="Filtra gli eventi" role="group">
+              {[
+                ["all", "Tutti"],
+                ["draft", "Bozze"],
+                ["published", "Pubblicati"],
+                ["past", "Passati"],
+              ].map(([value, label]) => (
+                <button
+                  aria-pressed={eventFilter === value}
+                  className="event-filter"
+                  key={value}
+                  onClick={() => {
+                    setCurrentTime(Date.now());
+                    setEventFilter(value);
+                  }}
+                  type="button"
+                >
+                  {label}
+                  <span>{eventFilterCounts[value as keyof typeof eventFilterCounts]}</span>
+                </button>
+              ))}
+            </div>
+            <label className="event-search">
+              <span className="visually-hidden">Cerca per titolo o luogo</span>
+              <svg aria-hidden="true" viewBox="0 0 24 24">
+                <circle cx="10.8" cy="10.8" r="6.8" />
+                <path d="m16 16 4.5 4.5" />
+              </svg>
+              <input
+                onChange={(event) => setSearch(event.currentTarget.value)}
+                placeholder="Cerca per titolo o luogo"
+                type="search"
+                value={search}
+              />
+            </label>
+          </div>
+        )}
         {records.length === 0 ? (
-          <div className="empty-state">Ancora nessun contenuto. Crea la prima scheda.</div>
+          <div className="empty-state">
+            {isEventList
+              ? "Ancora nessun evento. Crea il primo appuntamento."
+              : "Ancora nessun contenuto. Crea la prima scheda."}
+          </div>
+        ) : visibleRecords.length === 0 ? (
+          <div className="empty-state">Nessun risultato per questa ricerca.</div>
         ) : (
           <div className="table-scroll">
             <table>
               <thead>
                 <tr>
-                  <th>Nome</th>
+                  <th>{isEventList ? "Evento" : "Nome"}</th>
                   <th>Stato</th>
-                  <th>Aggiornato</th>
+                  {isEventList && <th>Data</th>}
+                  {!isEventList && <th>Aggiornato</th>}
                   <th aria-label="Azioni" />
                 </tr>
               </thead>
               <tbody>
-                {records.map((record) => {
+                {visibleRecords.map((record) => {
                   const name = String(record.name ?? record.title ?? record.id ?? "");
                   const status = record.status;
                   return (
                     <tr key={String(record.id)}>
                       <td>
-                        <strong>{name}</strong>
-                        <div className="muted tiny">{String(record.slug ?? "")}</div>
+                        {isEventList ? (
+                          <div className="event-row-title">
+                            <div className="event-date">
+                              <strong>
+                                {new Date(String(record.starts_at)).toLocaleDateString(
+                                  "it-IT",
+                                  { day: "2-digit" },
+                                )}
+                              </strong>
+                              <span>
+                                {new Date(String(record.starts_at))
+                                  .toLocaleDateString("it-IT", { month: "short" })
+                                  .replace(".", "")}
+                              </span>
+                            </div>
+                            <div>
+                              <strong>{name}</strong>
+                              <div className="muted tiny">
+                                {[record.venue_name, record.address]
+                                  .filter(Boolean)
+                                  .join(" · ") || "Luogo da definire"}
+                              </div>
+                            </div>
+                          </div>
+                        ) : (
+                          <>
+                            <strong>{name}</strong>
+                            <div className="muted tiny">{String(record.slug ?? "")}</div>
+                          </>
+                        )}
                       </td>
                       <td>
                         {status ? (
@@ -283,11 +416,20 @@ export function ResourceManager({
                           <span className="muted">—</span>
                         )}
                       </td>
-                      <td className="muted tiny">
-                        {record.updated_at
-                          ? new Date(String(record.updated_at)).toLocaleDateString("it-IT")
-                          : "—"}
-                      </td>
+                      {isEventList ? (
+                        <td className="muted tiny">
+                          {new Date(String(record.starts_at)).toLocaleTimeString(
+                            "it-IT",
+                            { hour: "2-digit", minute: "2-digit" },
+                          )}
+                        </td>
+                      ) : (
+                        <td className="muted tiny">
+                          {record.updated_at
+                            ? new Date(String(record.updated_at)).toLocaleDateString("it-IT")
+                            : "—"}
+                        </td>
+                      )}
                       <td>
                         <div className="table-actions">
                           <button

@@ -16,14 +16,14 @@ export default function DashboardPage() {
     <>
       <header className="page-heading">
         <div>
-          <p className="eyebrow">Pannello di controllo</p>
-          <h1>Buongiorno</h1>
+          <p className="eyebrow">Area amministrativa</p>
+          <h1>Il territorio, in un colpo d’occhio</h1>
           <p className="muted">
-            Contenuti e richieste editoriali in un unico posto.
+            Contenuti locali e richieste editoriali, raccolti in un unico spazio.
           </p>
         </div>
-        <Link className="button button-primary" href="/businesses">
-          Gestisci contenuti
+        <Link className="button button-primary" href="/events">
+          Gestisci eventi
         </Link>
       </header>
       <Suspense
@@ -38,15 +38,15 @@ export default function DashboardPage() {
       <section className="panel welcome-panel">
         <div>
           <p className="eyebrow">Prossimo passo</p>
-          <h2>Costruiamo il catalogo locale</h2>
+          <h2>Un catalogo utile, aggiornato da tutti</h2>
           <p className="muted">
-            Crea schede accurate, aggiungi le fonti e pubblica solo contenuti
-            verificati. Le modifiche vengono salvate in Supabase.
+            Pubblica attività, luoghi ed eventi con informazioni verificate.
+            Ogni aggiornamento aiuta cittadini e visitatori a vivere Cutro.
           </p>
         </div>
         <div className="welcome-links">
-          <Link href="/requests">Esamina richieste →</Link>
-          <Link href="/events">Aggiungi un evento →</Link>
+          <Link href="/requests">Esamina le richieste</Link>
+          <Link href="/events">Aggiungi un evento</Link>
         </div>
       </section>
     </>
