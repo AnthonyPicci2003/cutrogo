@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
+import { connection } from "next/server";
 
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
@@ -12,6 +13,7 @@ export default function HomePage() {
 }
 
 async function HomeRedirect(): Promise<never> {
+  await connection();
   const supabase = await createSupabaseServerClient();
   if (!supabase) redirect("/login");
 

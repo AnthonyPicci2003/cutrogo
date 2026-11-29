@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
+import { connection } from "next/server";
 
 import { signOut } from "@/app/actions/auth";
 import { requireAdminPage } from "@/lib/admin";
@@ -31,6 +32,7 @@ export default function DashboardLayout({
 async function ProtectedDashboard({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
+  await connection();
   const auth = await requireAdminPage();
   if (auth.state === "unconfigured") {
     return (
