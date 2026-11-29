@@ -28,6 +28,19 @@ const uploadBuckets: Partial<Record<ResourceName, string>> = {
   places: "place-media",
 };
 
+function createUploadId() {
+  if (typeof crypto.randomUUID === "function") {
+    return crypto.randomUUID();
+  }
+
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  bytes[6] = (bytes[6] & 0x0f) | 0x40;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  const hex = Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+}
+
 function valueForField(
   field: ResourceField,
   record: ResourceRecord | null,
@@ -152,7 +165,7 @@ export function ResourceManager({
     }
 
     const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "-");
-    const path = `${recordId}/${crypto.randomUUID()}-${safeName}`;
+    const path = `${recordId}/${createUploadId()}-${safeName}`;
     const { error } = await client.storage.from(bucket).upload(path, file);
     if (error) {
       setMessage("Upload non riuscito. Verifica le policy Storage e riprova.");
