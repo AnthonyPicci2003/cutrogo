@@ -1,8 +1,11 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 
 import '../data/content_repository.dart';
 import '../theme/app_theme.dart';
+import '../widgets/badge_uploader.dart';
+import '../widgets/section_badge_icon.dart';
 import '../../main.dart';
 
 enum ListKind { businesses, events, places, services }
@@ -240,19 +243,56 @@ class _ContentTile extends StatelessWidget {
     final eventDate = isEvent
         ? DateTime.tryParse(row['starts_at']?.toString() ?? '')?.toLocal()
         : null;
+    final imagePath = switch (kind) {
+      ListKind.businesses => row['logo_path'],
+      ListKind.events || ListKind.places => row['cover_path'],
+      ListKind.services => row['image_path'],
+    }?.toString();
+    final imageBucket = switch (kind) {
+      ListKind.businesses => 'business-media',
+      ListKind.events => 'event-media',
+      ListKind.places => 'place-media',
+      ListKind.services => 'service-media',
+    };
+    final imageUrl = imagePath == null || supabaseOrNull == null
+        ? null
+        : supabaseOrNull!.storage.from(imageBucket).getPublicUrl(imagePath);
+    final badgeColor = switch (kind) {
+      ListKind.businesses || ListKind.events => colors.primary,
+      ListKind.places => AppPalette.success,
+      ListKind.services => AppPalette.accent,
+    };
+    final badgeCategory = switch (kind) {
+      ListKind.businesses => BadgeCategory.activities,
+      ListKind.places => BadgeCategory.discover,
+      ListKind.services => BadgeCategory.services,
+      ListKind.events => null,
+    };
+    final fallbackIcon = switch (kind) {
+      ListKind.businesses => Icons.storefront_outlined,
+      ListKind.events => Icons.event_outlined,
+      ListKind.places => Icons.place_outlined,
+      ListKind.services => Icons.support_agent_outlined,
+    };
     return AppPanel(
       child: ListTile(
         contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
         leading: eventDate == null
-            ? CircleAvatar(
-                backgroundColor: colors.primary.withValues(alpha: .1),
-                child: Icon(switch (kind) {
-                  ListKind.businesses => Icons.storefront_outlined,
-                  ListKind.events => Icons.event_outlined,
-                  ListKind.places => Icons.place_outlined,
-                  ListKind.services => Icons.support_agent_outlined,
-                }, color: colors.primary),
-              )
+            ? imageUrl != null
+                  ? CircleAvatar(
+                      backgroundColor: badgeColor.withValues(alpha: .12),
+                      backgroundImage: CachedNetworkImageProvider(imageUrl),
+                    )
+                  : badgeCategory != null
+                  ? SectionBadgeIcon(
+                      category: badgeCategory,
+                      fallbackIcon: fallbackIcon,
+                      size: 40,
+                    )
+                  : CircleAvatar(
+                      backgroundColor: badgeColor.withValues(alpha: .12),
+                      child: Icon(fallbackIcon, color: badgeColor),
+                    )
             : _EventDateBadge(date: eventDate),
         title: Text(title, style: Theme.of(context).textTheme.titleMedium),
         subtitle: subtitle.isEmpty
@@ -380,7 +420,10 @@ class _ServicesScreen extends StatelessWidget {
                               '${row['category'] ?? ''}${row['description'] == null ? '' : '\n${row['description']}'}',
                             ),
                             isThreeLine: row['description'] != null,
-                            leading: const Icon(Icons.local_hospital_outlined),
+                            leading: const SectionBadgeIcon(
+                              category: BadgeCategory.services,
+                              fallbackIcon: Icons.local_hospital_outlined,
+                            ),
                           ),
                         ),
                       )

@@ -1,17 +1,19 @@
-# cutrogo_mobile
+# CutroGo mobile
 
-A new Flutter project.
+Flutter client for the CutroGo public app.
 
-## Getting Started
+## Run with Supabase and address search
 
-This project is a starting point for a Flutter application.
+Pass configuration at build/run time; do not commit keys:
 
-A few resources to get you started if this is your first Flutter project:
+```powershell
+flutter run `
+  --dart-define=SUPABASE_URL=https://YOUR_PROJECT_REF.supabase.co `
+  --dart-define=SUPABASE_ANON_KEY=YOUR_PUBLISHABLE_KEY `
+  --dart-define=GOOGLE_MAPS_API_KEY=YOUR_RESTRICTED_GOOGLE_KEY
+```
 
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
-
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+Restrict the Google key to the mobile bundle/package identifiers and the Places
+API. Mobile build-time values are extractable from the app and must not be
+treated as server secrets. The admin app reads `GOOGLE_MAPS_API_KEY` from
+`apps/admin/.env.local` on the server.

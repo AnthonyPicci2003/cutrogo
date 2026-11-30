@@ -53,7 +53,7 @@ class ContentRepository {
     final rows = await client
         .from('useful_services')
         .select(
-          'id,title,category,description,phone,website_url,source_url,verified_at',
+          'id,title,category,description,phone,website_url,address,image_path,source_url,verified_at',
         )
         .eq('status', 'published')
         .order('category')

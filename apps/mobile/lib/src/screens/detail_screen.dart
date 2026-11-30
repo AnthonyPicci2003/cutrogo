@@ -47,7 +47,7 @@ class _DetailScreenState extends State<DetailScreen> {
       'places' =>
         'id,name,slug,description,cover_path,address,latitude,longitude,website_url,status',
       'services' =>
-        'id,title,category,description,phone,website_url,address,source_url,verified_at,status',
+        'id,title,category,description,phone,website_url,address,image_path,source_url,verified_at,status',
       _ => throw StateError('Tipo di contenuto non valido.'),
     };
     return await client
@@ -220,8 +220,9 @@ class _DetailScreenState extends State<DetailScreen> {
                       item['short_description'] ??
                       '')
                   .toString();
-          final imagePath = (item['cover_path'] ?? item['logo_path'])
-              ?.toString();
+          final imagePath =
+              (item['cover_path'] ?? item['logo_path'] ?? item['image_path'])
+                  ?.toString();
           final imageUrl = imagePath == null || supabaseOrNull == null
               ? null
               : supabaseOrNull!.storage.from(_bucket).getPublicUrl(imagePath);
@@ -347,6 +348,7 @@ class _DetailScreenState extends State<DetailScreen> {
     'businesses' => 'business-media',
     'events' => 'event-media',
     'places' => 'place-media',
+    'services' => 'service-media',
     _ => 'business-media',
   };
 }

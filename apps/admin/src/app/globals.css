@@ -414,6 +414,110 @@ h2 {
   font-weight: 600;
 }
 
+.address-search-field {
+  position: relative;
+}
+
+.address-search-control {
+  position: relative;
+}
+
+.address-search-control input {
+  padding-right: 42px;
+}
+
+.address-clear,
+.address-spinner {
+  position: absolute;
+  top: 50%;
+  right: 12px;
+  width: 20px;
+  height: 20px;
+  transform: translateY(-50%);
+}
+
+.address-clear {
+  display: grid;
+  place-items: center;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: var(--color-primary);
+  font-size: 22px;
+  line-height: 1;
+}
+
+.address-spinner {
+  border: 2px solid var(--color-border);
+  border-top-color: var(--color-primary);
+  border-radius: 50%;
+  animation: address-spin 700ms linear infinite;
+}
+
+.address-suggestions {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + 4px);
+  left: 0;
+  width: 100%;
+  max-height: 240px;
+  overflow: auto;
+  margin: 0;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  padding: 4px;
+  background: var(--color-surface);
+  box-shadow: 0 12px 32px rgb(26 26 46 / 14%);
+  list-style: none;
+}
+
+.address-suggestions button {
+  width: 100%;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  border: 0;
+  border-radius: 6px;
+  padding: 10px;
+  background: transparent;
+  color: var(--color-text-main);
+  text-align: left;
+}
+
+.address-suggestions button:hover,
+.address-suggestions button:focus-visible {
+  background: var(--color-base);
+}
+
+.address-suggestions button span:last-child {
+  display: grid;
+  gap: 2px;
+}
+
+.address-suggestions small {
+  color: var(--color-text-muted);
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.address-search-error {
+  color: var(--color-alert);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.address-directions {
+  justify-self: start;
+  border-color: var(--color-primary);
+  color: var(--color-primary);
+}
+
+@keyframes address-spin {
+  to {
+    transform: translateY(-50%) rotate(360deg);
+  }
+}
+
 input,
 select,
 textarea {

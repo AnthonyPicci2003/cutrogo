@@ -2,11 +2,12 @@ import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
-import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../main.dart';
 import '../theme/app_theme.dart';
+import '../widgets/address_search_input.dart';
+import '../widgets/badge_uploader.dart';
 
 class BusinessDashboardScreen extends StatefulWidget {
   const BusinessDashboardScreen({super.key});
@@ -33,7 +34,7 @@ class _BusinessDashboardScreenState extends State<BusinessDashboardScreen> {
     final rows = await client
         .from('business_memberships')
         .select(
-          'status,business:businesses(id,name,status,address,phone,description,logo_path)',
+          'status,business:businesses(id,name,status,address,latitude,longitude,phone,description,logo_path)',
         )
         .eq('user_id', user.id)
         .order('created_at', ascending: false);
@@ -75,6 +76,8 @@ class _BusinessDashboardScreenState extends State<BusinessDashboardScreen> {
           'business_slug': _slugify(form.name),
           'business_description': form.description,
           'business_address': form.address,
+          'business_latitude': form.latitude,
+          'business_longitude': form.longitude,
           'business_phone': form.phone,
           'business_category_id': form.categoryId,
         },
@@ -256,11 +259,23 @@ class _BusinessCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
+    final imagePath = business['logo_path']?.toString();
+    final imageUrl = imagePath == null || supabaseOrNull == null
+        ? null
+        : supabaseOrNull!.storage
+              .from('business-media')
+              .getPublicUrl(imagePath);
     final canEdit =
         business['membership_status'] == 'active' &&
         (business['status'] == 'published' || business['status'] == 'draft');
     return AppPanel(
       child: ListTile(
+        leading: BadgeUploader(
+          category: BadgeCategory.activities,
+          currentImage: imageUrl,
+          enabled: canEdit,
+          onImageChange: _uploadImage,
+        ),
         title: Text(business['name'].toString()),
         subtitle: Text(
           '$_status${business['address'] == null ? '' : ' · ${business['address']}'}',
@@ -271,15 +286,12 @@ class _BusinessCard extends StatelessWidget {
                 onSelected: (action) {
                   if (action == 'edit') {
                     _edit(context);
-                  } else if (action == 'image') {
-                    _uploadImage(context);
                   } else {
                     _manageHours(context);
                   }
                 },
                 itemBuilder: (_) => const [
                   PopupMenuItem(value: 'edit', child: Text('Modifica scheda')),
-                  PopupMenuItem(value: 'image', child: Text('Carica immagine')),
                   PopupMenuItem(value: 'hours', child: Text('Gestisci orari')),
                 ],
               )
@@ -293,9 +305,9 @@ class _BusinessCard extends StatelessWidget {
     final description = TextEditingController(
       text: business['description']?.toString(),
     );
-    final address = TextEditingController(
-      text: business['address']?.toString(),
-    );
+    var address = business['address']?.toString() ?? '';
+    double? latitude = (business['latitude'] as num?)?.toDouble();
+    double? longitude = (business['longitude'] as num?)?.toDouble();
     final phone = TextEditingController(text: business['phone']?.toString());
     final result = await showDialog<bool>(
       context: context,
@@ -316,9 +328,15 @@ class _BusinessCard extends StatelessWidget {
                 maxLines: 3,
               ),
               const SizedBox(height: 10),
-              TextField(
-                controller: address,
-                decoration: const InputDecoration(labelText: 'Indirizzo'),
+              AddressSearchInput(
+                initialAddress: address,
+                initialLatitude: latitude,
+                initialLongitude: longitude,
+                onAddressChanged: (value) => address = value,
+                onCoordinatesChanged: (lat, lng) {
+                  latitude = lat;
+                  longitude = lng;
+                },
               ),
               const SizedBox(height: 10),
               TextField(
@@ -348,7 +366,9 @@ class _BusinessCard extends StatelessWidget {
             .update({
               'name': name.text.trim(),
               'description': description.text.trim(),
-              'address': address.text.trim(),
+              'address': address.trim(),
+              'latitude': latitude,
+              'longitude': longitude,
               'phone': phone.text.trim(),
             })
             .eq('id', business['id']);
@@ -360,43 +380,31 @@ class _BusinessCard extends StatelessWidget {
     }
     name.dispose();
     description.dispose();
-    address.dispose();
     phone.dispose();
   }
 
-  Future<void> _uploadImage(BuildContext context) async {
-    try {
-      final image = await ImagePicker().pickImage(source: ImageSource.gallery);
-      if (image == null) return;
-      final client = supabaseOrNull!;
-      final extension = image.name.split('.').last.toLowerCase();
-      if (!{'jpg', 'jpeg', 'png', 'webp'}.contains(extension)) {
-        onMessage('Formato non supportato. Usa JPG, PNG o WebP.');
-        return;
-      }
-      if (await File(image.path).length() > 10 * 1024 * 1024) {
-        onMessage('L’immagine supera il limite di 10 MB.');
-        return;
-      }
-      final path =
-          '${business['id']}/${DateTime.now().microsecondsSinceEpoch}.$extension';
-      await client.storage
-          .from('business-media')
-          .upload(path, File(image.path));
-      await client
-          .from('businesses')
-          .update({'logo_path': path})
-          .eq('id', business['id']);
-      await client.from('business_images').insert({
-        'business_id': business['id'],
-        'storage_path': path,
-        'alt_text': business['name'],
-      });
-      onMessage('Immagine caricata.');
-      onUpdated();
-    } catch (error) {
-      onMessage('Upload non riuscito: $error');
-    }
+  Future<void> _uploadImage(File image) async {
+    final client = supabaseOrNull!;
+    final path =
+        '${business['id']}/${DateTime.now().microsecondsSinceEpoch}.jpg';
+    await client.storage
+        .from('business-media')
+        .upload(
+          path,
+          image,
+          fileOptions: const FileOptions(contentType: 'image/jpeg'),
+        );
+    await client
+        .from('businesses')
+        .update({'logo_path': path})
+        .eq('id', business['id']);
+    await client.from('business_images').insert({
+      'business_id': business['id'],
+      'storage_path': path,
+      'alt_text': business['name'],
+    });
+    onMessage('Immagine caricata.');
+    onUpdated();
   }
 
   Future<void> _manageHours(BuildContext context) async {
@@ -425,15 +433,16 @@ class _BusinessRequestDialogState extends State<_BusinessRequestDialog> {
   final _formKey = GlobalKey<FormState>();
   final _name = TextEditingController();
   final _description = TextEditingController();
-  final _address = TextEditingController();
   final _phone = TextEditingController();
   String? _categoryId;
+  String _address = '';
+  double? _latitude;
+  double? _longitude;
 
   @override
   void dispose() {
     _name.dispose();
     _description.dispose();
-    _address.dispose();
     _phone.dispose();
     super.dispose();
   }
@@ -476,9 +485,12 @@ class _BusinessRequestDialogState extends State<_BusinessRequestDialog> {
                 maxLines: 3,
               ),
               const SizedBox(height: 10),
-              TextField(
-                controller: _address,
-                decoration: const InputDecoration(labelText: 'Indirizzo'),
+              AddressSearchInput(
+                onAddressChanged: (value) => _address = value,
+                onCoordinatesChanged: (latitude, longitude) {
+                  _latitude = latitude;
+                  _longitude = longitude;
+                },
               ),
               const SizedBox(height: 10),
               TextField(
@@ -503,7 +515,9 @@ class _BusinessRequestDialogState extends State<_BusinessRequestDialog> {
               _BusinessFormData(
                 name: _name.text.trim(),
                 description: _description.text.trim(),
-                address: _address.text.trim(),
+                address: _address.trim(),
+                latitude: _latitude,
+                longitude: _longitude,
                 phone: _phone.text.trim(),
                 categoryId: _categoryId,
               ),
@@ -521,6 +535,8 @@ class _BusinessFormData {
     required this.name,
     required this.description,
     required this.address,
+    required this.latitude,
+    required this.longitude,
     required this.phone,
     required this.categoryId,
   });
@@ -528,6 +544,8 @@ class _BusinessFormData {
   final String name;
   final String description;
   final String address;
+  final double? latitude;
+  final double? longitude;
   final String phone;
   final String? categoryId;
 }

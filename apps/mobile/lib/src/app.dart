@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
+import 'package:flutter/services.dart';
 
 import 'theme/app_theme.dart';
 import 'screens/auth_screen.dart';
@@ -9,6 +12,9 @@ import 'screens/favorites_screen.dart';
 import 'screens/home_screen.dart';
 import 'screens/list_screen.dart';
 import 'screens/profile_screen.dart';
+import 'screens/section_badges_screen.dart';
+import 'widgets/badge_uploader.dart';
+import 'widgets/section_badge_icon.dart';
 
 class CutroGoApp extends StatefulWidget {
   const CutroGoApp({super.key});
@@ -34,7 +40,64 @@ class _CutroGoAppState extends State<CutroGoApp> {
         darkTheme: AppTheme.dark,
         themeMode: _isDark ? ThemeMode.dark : ThemeMode.light,
         routerConfig: _router,
+        builder: (context, child) => child ?? const SizedBox.shrink(),
       ),
+    );
+  }
+}
+
+class RootNavigationGuard extends StatefulWidget {
+  const RootNavigationGuard({required this.child, super.key});
+
+  final Widget child;
+
+  @override
+  State<RootNavigationGuard> createState() => _RootNavigationGuardState();
+}
+
+class _RootNavigationGuardState extends State<RootNavigationGuard> {
+  bool _handlingBack = false;
+
+  Future<void> _handleBack() async {
+    if (_handlingBack) return;
+    _handlingBack = true;
+    try {
+      final path = _router.routeInformationProvider.value.uri.path;
+      if (path != '/home') {
+        _router.go('/home');
+        return;
+      }
+
+      final shouldExit = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Vuoi uscire da CutroGo?'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Annulla'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Esci'),
+            ),
+          ],
+        ),
+      );
+      if (shouldExit == true) await SystemNavigator.pop();
+    } finally {
+      _handlingBack = false;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return PopScope<Object?>(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) unawaited(_handleBack());
+      },
+      child: widget.child,
     );
   }
 }
@@ -88,20 +151,33 @@ final _router = GoRouter(
         ),
       ],
     ),
-    GoRoute(path: '/auth', builder: (context, state) => const AuthScreen()),
+    GoRoute(
+      path: '/auth',
+      builder: (context, state) =>
+          const RootNavigationGuard(child: AuthScreen()),
+    ),
     GoRoute(
       path: '/business-dashboard',
-      builder: (context, state) => const BusinessDashboardScreen(),
+      builder: (context, state) =>
+          const RootNavigationGuard(child: BusinessDashboardScreen()),
     ),
     GoRoute(
       path: '/favorites',
-      builder: (context, state) => const FavoritesScreen(),
+      builder: (context, state) =>
+          const RootNavigationGuard(child: FavoritesScreen()),
+    ),
+    GoRoute(
+      path: '/section-badges',
+      builder: (context, state) =>
+          const RootNavigationGuard(child: SectionBadgesScreen()),
     ),
     GoRoute(
       path: '/detail/:kind/:id',
-      builder: (context, state) => DetailScreen(
-        kind: state.pathParameters['kind']!,
-        id: state.pathParameters['id']!,
+      builder: (context, state) => RootNavigationGuard(
+        child: DetailScreen(
+          kind: state.pathParameters['kind']!,
+          id: state.pathParameters['id']!,
+        ),
       ),
     ),
   ],
@@ -114,38 +190,52 @@ class MainNavigationShell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      body: navigationShell,
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: navigationShell.currentIndex,
-        onDestinationSelected: navigationShell.goBranch,
-        destinations: const [
-          NavigationDestination(
-            icon: Icon(Icons.home_outlined),
-            selectedIcon: Icon(Icons.home_rounded),
-            label: 'Home',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.storefront_outlined),
-            selectedIcon: Icon(Icons.storefront_rounded),
-            label: 'Attività',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.event_outlined),
-            selectedIcon: Icon(Icons.event_rounded),
-            label: 'Eventi',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.explore_outlined),
-            selectedIcon: Icon(Icons.explore_rounded),
-            label: 'Scopri',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.person_outline),
-            selectedIcon: Icon(Icons.person_rounded),
-            label: 'Profilo',
-          ),
-        ],
+    return RootNavigationGuard(
+      child: Scaffold(
+        body: navigationShell,
+        bottomNavigationBar: NavigationBar(
+          selectedIndex: navigationShell.currentIndex,
+          onDestinationSelected: navigationShell.goBranch,
+          destinations: [
+            const NavigationDestination(
+              icon: Icon(Icons.home_outlined),
+              selectedIcon: Icon(Icons.home_rounded),
+              label: 'Home',
+            ),
+            NavigationDestination(
+              icon: const SectionBadgeIcon(
+                category: BadgeCategory.activities,
+                fallbackIcon: Icons.storefront_outlined,
+              ),
+              selectedIcon: const SectionBadgeIcon(
+                category: BadgeCategory.activities,
+                fallbackIcon: Icons.storefront_rounded,
+              ),
+              label: 'Attività',
+            ),
+            const NavigationDestination(
+              icon: Icon(Icons.event_outlined),
+              selectedIcon: Icon(Icons.event_rounded),
+              label: 'Eventi',
+            ),
+            NavigationDestination(
+              icon: const SectionBadgeIcon(
+                category: BadgeCategory.discover,
+                fallbackIcon: Icons.explore_outlined,
+              ),
+              selectedIcon: const SectionBadgeIcon(
+                category: BadgeCategory.discover,
+                fallbackIcon: Icons.explore_rounded,
+              ),
+              label: 'Scopri',
+            ),
+            const NavigationDestination(
+              icon: Icon(Icons.person_outline),
+              selectedIcon: Icon(Icons.person_rounded),
+              label: 'Profilo',
+            ),
+          ],
+        ),
       ),
     );
   }

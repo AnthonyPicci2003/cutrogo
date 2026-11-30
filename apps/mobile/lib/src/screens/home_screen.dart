@@ -3,6 +3,8 @@ import 'package:go_router/go_router.dart';
 
 import '../data/content_repository.dart';
 import '../theme/app_theme.dart';
+import '../widgets/badge_uploader.dart';
+import '../widgets/section_badge_icon.dart';
 
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
@@ -117,6 +119,7 @@ class HomeScreen extends StatelessWidget {
                 icon: Icons.storefront_outlined,
                 label: 'Attività',
                 route: '/businesses',
+                category: BadgeCategory.activities,
               ),
               _QuickLink(
                 icon: Icons.event_outlined,
@@ -127,6 +130,7 @@ class HomeScreen extends StatelessWidget {
                 icon: Icons.place_outlined,
                 label: 'Luoghi',
                 route: '/discover',
+                category: BadgeCategory.discover,
               ),
             ],
           ),
@@ -173,17 +177,21 @@ class _QuickLink extends StatelessWidget {
     required this.icon,
     required this.label,
     required this.route,
+    this.category,
   });
 
   final IconData icon;
   final String label;
   final String route;
+  final BadgeCategory? category;
 
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     return ActionChip(
-      avatar: Icon(icon, size: 18, color: colors.primary),
+      avatar: category == null
+          ? Icon(icon, size: 18, color: colors.primary)
+          : SectionBadgeIcon(category: category!, fallbackIcon: icon, size: 20),
       label: Text(label),
       onPressed: () => context.go(route),
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
@@ -378,13 +386,14 @@ class _BrandMark extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    return Container(
-      decoration: BoxDecoration(
-        color: colors.primary,
-        borderRadius: BorderRadius.circular(4),
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(9),
+      child: Image.asset(
+        'assets/cutrogo-icon-192.png',
+        width: 38,
+        height: 38,
+        fit: BoxFit.cover,
       ),
-      child: const Icon(Icons.explore_outlined, color: Colors.white, size: 22),
     );
   }
 }

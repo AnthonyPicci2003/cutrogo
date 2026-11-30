@@ -23,8 +23,10 @@ export type ResourceField = {
     | "datetime-local"
     | "time"
     | "checkbox"
-    | "image";
+    | "image"
+    | "address";
   required?: boolean;
+  hidden?: boolean;
   options?: readonly ResourceOption[];
   source?: string;
 };
@@ -65,7 +67,7 @@ export const resourceDefinitions: Record<ResourceName, ResourceDefinition> = {
     orderField: "name",
     fields: [
       { name: "name", label: "Nome", kind: "text", required: true },
-      { name: "slug", label: "Slug", kind: "text" },
+      { name: "slug", label: "Slug", kind: "text", hidden: true },
       {
         name: "municipality_id",
         label: "Comune",
@@ -81,13 +83,13 @@ export const resourceDefinitions: Record<ResourceName, ResourceDefinition> = {
       },
       { name: "short_description", label: "Descrizione breve", kind: "textarea" },
       { name: "description", label: "Descrizione", kind: "textarea" },
-      { name: "address", label: "Indirizzo", kind: "text" },
+      { name: "address", label: "Indirizzo", kind: "address" },
       { name: "phone", label: "Telefono", kind: "text" },
       { name: "email", label: "Email", kind: "text" },
       { name: "website_url", label: "Sito web", kind: "text" },
       { name: "whatsapp_number", label: "WhatsApp", kind: "text" },
-      { name: "latitude", label: "Latitudine", kind: "number" },
-      { name: "longitude", label: "Longitudine", kind: "number" },
+      { name: "latitude", label: "Latitudine", kind: "number", hidden: true },
+      { name: "longitude", label: "Longitudine", kind: "number", hidden: true },
       { name: "logo_path", label: "Logo", kind: "image" },
       {
         name: "status",
@@ -104,7 +106,7 @@ export const resourceDefinitions: Record<ResourceName, ResourceDefinition> = {
     orderField: "sort_order",
     fields: [
       { name: "name", label: "Nome", kind: "text", required: true },
-      { name: "slug", label: "Slug", kind: "text" },
+      { name: "slug", label: "Slug", kind: "text", hidden: true },
       { name: "description", label: "Descrizione", kind: "textarea" },
       { name: "sort_order", label: "Ordine", kind: "number", required: true },
       { name: "is_active", label: "Attiva", kind: "checkbox" },
@@ -116,7 +118,7 @@ export const resourceDefinitions: Record<ResourceName, ResourceDefinition> = {
     orderField: "starts_at",
     fields: [
       { name: "title", label: "Titolo", kind: "text", required: true },
-      { name: "slug", label: "Slug", kind: "text" },
+      { name: "slug", label: "Slug", kind: "text", hidden: true },
       {
         name: "municipality_id",
         label: "Comune",
@@ -129,9 +131,9 @@ export const resourceDefinitions: Record<ResourceName, ResourceDefinition> = {
       { name: "starts_at", label: "Inizio", kind: "datetime-local", required: true },
       { name: "ends_at", label: "Fine", kind: "datetime-local" },
       { name: "venue_name", label: "Luogo", kind: "text" },
-      { name: "address", label: "Indirizzo", kind: "text" },
-      { name: "latitude", label: "Latitudine", kind: "number" },
-      { name: "longitude", label: "Longitudine", kind: "number" },
+      { name: "address", label: "Indirizzo", kind: "address" },
+      { name: "latitude", label: "Latitudine", kind: "number", hidden: true },
+      { name: "longitude", label: "Longitudine", kind: "number", hidden: true },
       { name: "organizer_name", label: "Organizzatore", kind: "text" },
       { name: "contact_url", label: "Link contatto", kind: "text" },
       { name: "price_label", label: "Prezzo", kind: "text" },
@@ -151,7 +153,7 @@ export const resourceDefinitions: Record<ResourceName, ResourceDefinition> = {
     orderField: "sort_order",
     fields: [
       { name: "name", label: "Nome", kind: "text", required: true },
-      { name: "slug", label: "Slug", kind: "text" },
+      { name: "slug", label: "Slug", kind: "text", hidden: true },
       { name: "sort_order", label: "Ordine", kind: "number", required: true },
       { name: "is_active", label: "Attiva", kind: "checkbox" },
     ],
@@ -162,7 +164,7 @@ export const resourceDefinitions: Record<ResourceName, ResourceDefinition> = {
     orderField: "name",
     fields: [
       { name: "name", label: "Nome", kind: "text", required: true },
-      { name: "slug", label: "Slug", kind: "text" },
+      { name: "slug", label: "Slug", kind: "text", hidden: true },
       {
         name: "municipality_id",
         label: "Comune",
@@ -171,9 +173,9 @@ export const resourceDefinitions: Record<ResourceName, ResourceDefinition> = {
         required: true,
       },
       { name: "description", label: "Descrizione", kind: "textarea" },
-      { name: "address", label: "Indirizzo", kind: "text" },
-      { name: "latitude", label: "Latitudine", kind: "number" },
-      { name: "longitude", label: "Longitudine", kind: "number" },
+      { name: "address", label: "Indirizzo", kind: "address" },
+      { name: "latitude", label: "Latitudine", kind: "number", hidden: true },
+      { name: "longitude", label: "Longitudine", kind: "number", hidden: true },
       { name: "website_url", label: "Sito web", kind: "text" },
       { name: "cover_path", label: "Immagine", kind: "image" },
       {
@@ -202,7 +204,8 @@ export const resourceDefinitions: Record<ResourceName, ResourceDefinition> = {
       { name: "description", label: "Descrizione", kind: "textarea" },
       { name: "phone", label: "Telefono", kind: "text" },
       { name: "website_url", label: "Sito web", kind: "text" },
-      { name: "address", label: "Indirizzo", kind: "text" },
+      { name: "address", label: "Indirizzo", kind: "address" },
+      { name: "image_path", label: "Immagine", kind: "image" },
       { name: "source_url", label: "Fonte", kind: "text" },
       { name: "verified_at", label: "Verificato il", kind: "datetime-local" },
       {

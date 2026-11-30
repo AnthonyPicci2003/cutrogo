@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
 
 import { deleteResource, saveResource } from "@/app/actions/resources";
+import { AddressSearchInput } from "@/components/address-search-input";
 import {
   getResourceDefinition,
   labelForStatus,
@@ -27,6 +28,7 @@ const uploadBuckets: Partial<Record<ResourceName, string>> = {
   businesses: "business-media",
   events: "event-media",
   places: "place-media",
+  services: "service-media",
 };
 
 function createUploadId() {
@@ -357,6 +359,8 @@ export function ResourceManager({
             key={field.name}
             options={options}
             value={values[field.name] ?? ""}
+            latitude={values.latitude ?? ""}
+            longitude={values.longitude ?? ""}
             disabled={pending}
             required={
               field.required ||
@@ -367,6 +371,13 @@ export function ResourceManager({
             recordId={editing?.id ? String(editing.id) : null}
             onChange={(value) =>
               setValues((current) => ({ ...current, [field.name]: value }))
+            }
+            onCoordinatesChange={(latitude, longitude) =>
+              setValues((current) => ({
+                ...current,
+                latitude,
+                longitude,
+              }))
             }
             onUpload={(file) => uploadImage(field, file)}
           />
@@ -657,10 +668,13 @@ type ResourceInputProps = {
   field: ResourceField;
   options: Record<string, ResourceOption[]>;
   value: string;
+  latitude: string;
+  longitude: string;
   disabled: boolean;
   required: boolean;
   recordId: string | null;
   onChange: (value: string) => void;
+  onCoordinatesChange: (latitude: string, longitude: string) => void;
   onUpload: (file: File) => void;
 };
 
@@ -668,12 +682,30 @@ function ResourceInput({
   field,
   options,
   value,
+  latitude,
+  longitude,
   disabled,
   required,
   recordId,
   onChange,
+  onCoordinatesChange,
   onUpload,
 }: ResourceInputProps) {
+  if (field.hidden) return null;
+
+  if (field.kind === "address") {
+    return (
+      <AddressSearchInput
+        disabled={disabled}
+        latitude={latitude}
+        longitude={longitude}
+        onChange={onChange}
+        onCoordinatesChange={onCoordinatesChange}
+        value={value}
+      />
+    );
+  }
+
   if (field.kind === "checkbox") {
     return (
       <label className="field field-checkbox">

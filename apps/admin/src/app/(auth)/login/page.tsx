@@ -1,3 +1,4 @@
+import Image from "next/image";
 import Link from "next/link";
 import { Suspense } from "react";
 
@@ -24,10 +25,13 @@ async function LoginContent({ searchParams }: LoginPageProps) {
     <main className="auth-page">
       <section className="auth-card panel">
         <Link className="brand-lockup" href="/">
-          <span className="brand-mark">C</span>
-          <span>
-            CutroGo <small>Admin</small>
-          </span>
+          <Image
+            alt="CutroGo"
+            height={40}
+            priority
+            src="/cutrogo-logo-horizontal.svg"
+            width={196}
+          />
         </Link>
         <p className="eyebrow">Area riservata</p>
         <h1>Accedi al pannello</h1>

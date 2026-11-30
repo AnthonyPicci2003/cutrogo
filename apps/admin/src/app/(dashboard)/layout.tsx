@@ -1,3 +1,4 @@
+import Image from "next/image";
 import Link from "next/link";
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
@@ -49,11 +50,14 @@ async function ProtectedDashboard({
   return (
     <div className="admin-shell">
       <aside className="sidebar">
-        <Link className="brand-lockup" href="/dashboard">
-          <span className="brand-mark">C</span>
-          <span>
-            CutroGo <small>Admin</small>
-          </span>
+        <Link aria-label="CutroGo Admin" className="brand-lockup" href="/dashboard">
+          <Image
+            alt="CutroGo"
+            height={40}
+            priority
+            src="/cutrogo-logo-dark.svg"
+            width={196}
+          />
         </Link>
         <Suspense fallback={<AdminNavigationFallback />}>
           <AdminNavigation />

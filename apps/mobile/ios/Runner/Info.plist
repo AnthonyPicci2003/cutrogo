@@ -7,7 +7,11 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
-	<string>Cutrogo Mobile</string>
+	<string>CutroGo</string>
+	<key>NSCameraUsageDescription</key>
+	<string>CutroGo usa la fotocamera per aggiornare il logo della tua attività.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>CutroGo accede alla galleria per selezionare un’immagine del logo.</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>

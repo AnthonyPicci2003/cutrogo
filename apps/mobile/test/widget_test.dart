@@ -1,8 +1,12 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:cutrogo_mobile/src/app.dart';
 
 void main() {
+  setUp(() => SharedPreferences.setMockInitialValues({}));
+
   testWidgets('public navigation loads without Supabase credentials', (
     tester,
   ) async {
@@ -11,5 +15,40 @@ void main() {
 
     expect(find.text('CutroGo'), findsOneWidget);
     expect(find.textContaining('Anteprima: collega Supabase'), findsOneWidget);
+  });
+
+  testWidgets('device back from another section returns to home', (
+    tester,
+  ) async {
+    await tester.pumpWidget(const CutroGoApp());
+    await tester.pumpAndSettle();
+
+    final navigationBar = tester.getRect(find.byType(NavigationBar));
+    await tester.tapAt(
+      Offset(
+        navigationBar.left + navigationBar.width * .3,
+        navigationBar.center.dy,
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Backend non configurato'), findsOneWidget);
+
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+
+    expect(find.text('Questo mese a'), findsOneWidget);
+  });
+
+  testWidgets('device back on home asks before exiting', (tester) async {
+    await tester.pumpWidget(const CutroGoApp());
+    await tester.pumpAndSettle();
+
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+
+    expect(find.text('Vuoi uscire da CutroGo?'), findsOneWidget);
+    await tester.tap(find.text('Annulla'));
+    await tester.pumpAndSettle();
+    expect(find.text('Vuoi uscire da CutroGo?'), findsNothing);
   });
 }
