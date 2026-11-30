@@ -32,7 +32,22 @@ NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=your-local-publishable-or-anon-key
 For the mobile client, pass the same values at launch:
 
 ```sh
-flutter run --dart-define=SUPABASE_URL=http://10.0.2.2:54321 --dart-define=SUPABASE_ANON_KEY=your-local-anon-key
+flutter run -d chrome --dart-define=SUPABASE_URL=http://127.0.0.1:54321 --dart-define=SUPABASE_PUBLISHABLE_KEY=your-local-publishable-key
+```
+
+On Windows, from the repository root, you can instead load the URL and key from
+`apps/admin/.env.local` and launch Flutter with:
+
+```powershell
+.\apps\mobile\run-local.ps1
+```
+
+To launch on an Android emulator, pass its device ID (for example,
+`emulator-5554`); the script maps the local backend address to `10.0.2.2`
+automatically:
+
+```powershell
+.\apps\mobile\run-local.ps1 -Device emulator-5554
 ```
 
 Use `127.0.0.1` for desktop/web and `10.0.2.2` for the Android emulator.
@@ -52,10 +67,8 @@ pretending that authentication or data operations succeeded.
 
 ## Flutter mobile
 
-```sh
-cd apps/mobile
-flutter pub get
-flutter run
+```powershell
+.\apps\mobile\run-local.ps1
 ```
 
 Without Supabase variables, public lists show an explicit backend

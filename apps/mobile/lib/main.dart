@@ -6,23 +6,31 @@ import 'src/app.dart';
 
 const supabaseUrl = String.fromEnvironment('SUPABASE_URL');
 const supabaseAnonKey = String.fromEnvironment('SUPABASE_ANON_KEY');
+const supabasePublishableKey = String.fromEnvironment(
+  'SUPABASE_PUBLISHABLE_KEY',
+);
 const geoapifyApiKey = String.fromEnvironment('GEOAPIFY_API_KEY');
 
 bool get isSupabaseConfigured =>
     supabaseUrl.startsWith('https://') || supabaseUrl.startsWith('http://');
 
+String get resolvedSupabaseKey =>
+    supabasePublishableKey.isNotEmpty
+    ? supabasePublishableKey
+    : supabaseAnonKey;
+
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  if (isSupabaseConfigured && supabaseAnonKey.isNotEmpty) {
+  if (isSupabaseConfigured && resolvedSupabaseKey.isNotEmpty) {
     await Supabase.initialize(
       url: supabaseUrl,
-      publishableKey: supabaseAnonKey,
+      publishableKey: resolvedSupabaseKey,
     );
   }
   runApp(const ProviderScope(child: CutroGoApp()));
 }
 
 SupabaseClient? get supabaseOrNull =>
-    isSupabaseConfigured && supabaseAnonKey.isNotEmpty
+    isSupabaseConfigured && resolvedSupabaseKey.isNotEmpty
     ? Supabase.instance.client
     : null;

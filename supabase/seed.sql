@@ -73,7 +73,7 @@ on conflict (slug) do update set
   sort_order = excluded.sort_order,
   is_active = excluded.is_active;
 
-
+insert into public.businesses (
   id, municipality_id, category_id, name, slug, short_description,
   description, address, phone, email, website_url, whatsapp_number,
   latitude, longitude, status, created_by
