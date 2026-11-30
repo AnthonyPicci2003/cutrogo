@@ -4,7 +4,10 @@ import { redirect } from "next/navigation";
 import { connection } from "next/server";
 
 import { signOut } from "@/app/actions/auth";
-import { AdminNavigation } from "@/components/admin-navigation";
+import {
+  AdminNavigation,
+  AdminNavigationFallback,
+} from "@/components/admin-navigation";
 import { requireAdminPage } from "@/lib/admin";
 
 export default function DashboardLayout({
@@ -52,7 +55,9 @@ async function ProtectedDashboard({
             CutroGo <small>Admin</small>
           </span>
         </Link>
-        <AdminNavigation />
+        <Suspense fallback={<AdminNavigationFallback />}>
+          <AdminNavigation />
+        </Suspense>
         <div className="sidebar-footer">
           <span>{auth.user.email}</span>
           <form action={signOut}>

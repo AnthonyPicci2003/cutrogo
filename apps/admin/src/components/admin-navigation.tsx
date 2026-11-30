@@ -19,11 +19,19 @@ const navigation = [
 export function AdminNavigation() {
   const pathname = usePathname();
 
+  return <NavigationItems pathname={pathname} />;
+}
+
+export function AdminNavigationFallback() {
+  return <NavigationItems />;
+}
+
+function NavigationItems({ pathname }: { pathname?: string }) {
   return (
     <nav className="side-nav" aria-label="Navigazione amministrazione">
       {navigation.map((item) => {
         const active =
-          pathname === item.href || pathname.startsWith(`${item.href}/`);
+          pathname === item.href || pathname?.startsWith(`${item.href}/`);
 
         return (
           <Link
