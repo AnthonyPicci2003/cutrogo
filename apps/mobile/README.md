@@ -10,10 +10,12 @@ Pass configuration at build/run time; do not commit keys:
 flutter run `
   --dart-define=SUPABASE_URL=https://YOUR_PROJECT_REF.supabase.co `
   --dart-define=SUPABASE_ANON_KEY=YOUR_PUBLISHABLE_KEY `
-  --dart-define=GOOGLE_MAPS_API_KEY=YOUR_RESTRICTED_GOOGLE_KEY
+  --dart-define=GEOAPIFY_API_KEY=YOUR_GEOAPIFY_KEY
 ```
 
-Restrict the Google key to the mobile bundle/package identifiers and the Places
-API. Mobile build-time values are extractable from the app and must not be
-treated as server secrets. The admin app reads `GOOGLE_MAPS_API_KEY` from
-`apps/admin/.env.local` on the server.
+Geoapify address autocomplete returns both the selected address and its
+coordinates. The free plan requires "Powered by Geoapify" attribution, which
+is shown beside the address field. Mobile build-time values are extractable
+from the app: monitor the key's usage and do not treat it as a server secret.
+The admin app reads `GEOAPIFY_API_KEY` from `apps/admin/.env.local` on the
+server.

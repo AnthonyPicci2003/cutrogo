@@ -6,7 +6,7 @@ import 'src/app.dart';
 
 const supabaseUrl = String.fromEnvironment('SUPABASE_URL');
 const supabaseAnonKey = String.fromEnvironment('SUPABASE_ANON_KEY');
-const googleMapsApiKey = String.fromEnvironment('GOOGLE_MAPS_API_KEY');
+const geoapifyApiKey = String.fromEnvironment('GEOAPIFY_API_KEY');
 
 bool get isSupabaseConfigured =>
     supabaseUrl.startsWith('https://') || supabaseUrl.startsWith('http://');

@@ -2,11 +2,13 @@
 
 import { useEffect, useState } from "react";
 
-type PlaceSuggestion = {
-  placeId: string;
+type AddressSuggestion = {
+  id: string;
   description: string;
   mainText: string;
   secondaryText: string;
+  latitude: number;
+  longitude: number;
 };
 
 type AddressSearchInputProps = {
@@ -26,7 +28,7 @@ export function AddressSearchInput({
   onChange,
   onCoordinatesChange,
 }: AddressSearchInputProps) {
-  const [suggestions, setSuggestions] = useState<PlaceSuggestion[]>([]);
+  const [suggestions, setSuggestions] = useState<AddressSuggestion[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const hasSelection = latitude !== "" && longitude !== "";
@@ -44,7 +46,7 @@ export function AddressSearchInput({
           `/api/places?input=${encodeURIComponent(query)}`,
         );
         const result = (await response.json()) as {
-          suggestions?: PlaceSuggestion[];
+          suggestions?: AddressSuggestion[];
           error?: string;
         };
         if (!response.ok) {
@@ -71,35 +73,14 @@ export function AddressSearchInput({
     };
   }, [hasSelection, value]);
 
-  async function selectSuggestion(suggestion: PlaceSuggestion) {
-    setLoading(true);
+  function selectSuggestion(suggestion: AddressSuggestion) {
+    onChange(suggestion.description);
+    onCoordinatesChange(
+      String(suggestion.latitude),
+      String(suggestion.longitude),
+    );
+    setSuggestions([]);
     setError("");
-    try {
-      const response = await fetch(
-        `/api/places?placeId=${encodeURIComponent(suggestion.placeId)}`,
-      );
-      const result = (await response.json()) as {
-        place?: { address: string; latitude: number; longitude: number };
-        error?: string;
-      };
-      if (!response.ok || !result.place) {
-        throw new Error(result.error ?? "Dettaglio indirizzo non disponibile.");
-      }
-      onChange(result.place.address);
-      onCoordinatesChange(
-        String(result.place.latitude),
-        String(result.place.longitude),
-      );
-      setSuggestions([]);
-    } catch (requestError) {
-      setError(
-        requestError instanceof Error
-          ? requestError.message
-          : "Indirizzo non selezionato.",
-      );
-    } finally {
-      setLoading(false);
-    }
   }
 
   function clearSelection() {
@@ -149,12 +130,18 @@ export function AddressSearchInput({
           <span aria-label="Ricerca in corso" className="address-spinner" />
         ) : null}
       </div>
+      <small className="address-attribution">
+        Powered by{" "}
+        <a href="https://www.geoapify.com/" rel="noreferrer" target="_blank">
+          Geoapify
+        </a>
+      </small>
       {!hasSelection && suggestions.length > 0 && (
         <ul className="address-suggestions" role="listbox">
           {suggestions.map((suggestion) => (
-            <li key={suggestion.placeId}>
+            <li key={suggestion.id}>
               <button
-                onClick={() => void selectSuggestion(suggestion)}
+                onClick={() => selectSuggestion(suggestion)}
                 aria-selected={false}
                 role="option"
                 type="button"

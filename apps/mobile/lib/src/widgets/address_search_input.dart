@@ -68,10 +68,10 @@ class _AddressSearchInputState extends State<AddressSearchInput> {
     });
     final query = value.trim();
     if (query.length < 3) return;
-    if (googleMapsApiKey.isEmpty) {
+    if (geoapifyApiKey.isEmpty) {
       setState(() {
         _error =
-            'Autocomplete non configurato: avvia l’app con GOOGLE_MAPS_API_KEY.';
+            'Autocomplete non configurato: avvia l’app con GEOAPIFY_API_KEY.';
       });
       return;
     }
@@ -88,22 +88,28 @@ class _AddressSearchInputState extends State<AddressSearchInput> {
       _error = null;
     });
     try {
-      final result = await _googleRequest('/maps/api/place/autocomplete/json', {
-        'input': query,
-        'components': 'country:it',
-        'language': 'it',
-      });
-      final status = result['status'];
-      if (status != 'OK' && status != 'ZERO_RESULTS') {
-        throw StateError(
-          result['error_message']?.toString() ??
-              'Google Places ha restituito lo stato $status.',
+      final result = await _geoapifyRequest(query);
+      final places = result['results'];
+      if (places is! List) {
+        throw const FormatException(
+          'Geoapify non ha restituito un elenco di indirizzi.',
         );
       }
       if (!mounted || requestVersion != _requestVersion) return;
       setState(() {
-        _suggestions = (result['predictions'] as List<dynamic>? ?? [])
+        _suggestions = places
             .whereType<Map<String, dynamic>>()
+            .where((place) {
+              final formatted = place['formatted'];
+              final latitude = place['lat'];
+              final longitude = place['lon'];
+              return formatted is String &&
+                  formatted.isNotEmpty &&
+                  latitude is num &&
+                  latitude.isFinite &&
+                  longitude is num &&
+                  longitude.isFinite;
+            })
             .take(5)
             .toList();
       });
@@ -118,81 +124,55 @@ class _AddressSearchInputState extends State<AddressSearchInput> {
     }
   }
 
-  Future<Map<String, dynamic>> _googleRequest(
-    String path,
-    Map<String, String> parameters,
-  ) async {
-    final uri = Uri.https('maps.googleapis.com', path, {
-      ...parameters,
-      'key': googleMapsApiKey,
+  Future<Map<String, dynamic>> _geoapifyRequest(String query) async {
+    final uri = Uri.https('api.geoapify.com', '/v1/geocode/autocomplete', {
+      'text': query,
+      'filter': 'countrycode:it',
+      'lang': 'it',
+      'limit': '5',
+      'format': 'json',
+      'apiKey': geoapifyApiKey,
     });
     final request = await _httpClient.getUrl(uri);
     final response = await request.close();
     final body = await response.transform(utf8.decoder).join();
+    if (response.statusCode == 429) {
+      throw StateError('Limite di richieste Geoapify raggiunto.');
+    }
+    if (response.statusCode == 401 || response.statusCode == 403) {
+      throw StateError('Geoapify non autorizza questa chiave API.');
+    }
     if (response.statusCode < 200 || response.statusCode >= 300) {
       throw HttpException('Risposta HTTP ${response.statusCode}.');
     }
     final decoded = jsonDecode(body);
     if (decoded is! Map<String, dynamic>) {
-      throw const FormatException('Risposta Google Places non valida.');
+      throw const FormatException('Risposta Geoapify non valida.');
     }
     return decoded;
   }
 
-  Future<void> _selectSuggestion(Map<String, dynamic> suggestion) async {
-    final placeId = suggestion['place_id']?.toString();
-    if (placeId == null || placeId.isEmpty) {
-      setState(
-        () => _error = 'Il risultato selezionato non ha un identificativo.',
-      );
+  void _selectSuggestion(Map<String, dynamic> suggestion) {
+    final address = suggestion['formatted']?.toString();
+    final latitude = (suggestion['lat'] as num?)?.toDouble();
+    final longitude = (suggestion['lon'] as num?)?.toDouble();
+    if (address == null ||
+        address.isEmpty ||
+        latitude == null ||
+        longitude == null) {
+      setState(() => _error = 'Il risultato non contiene coordinate valide.');
       return;
     }
-    final requestVersion = ++_requestVersion;
+    _requestVersion++;
+    _controller.text = address;
+    widget.onAddressChanged(address);
+    widget.onCoordinatesChanged(latitude, longitude);
     setState(() {
-      _loading = true;
+      _selected = true;
+      _suggestions = [];
       _error = null;
+      _loading = false;
     });
-    try {
-      final result = await _googleRequest('/maps/api/place/details/json', {
-        'place_id': placeId,
-        'fields': 'formatted_address,geometry/location',
-        'language': 'it',
-      });
-      if (result['status'] != 'OK') {
-        throw StateError(
-          result['error_message']?.toString() ??
-              'Google Places ha restituito lo stato ${result['status']}.',
-        );
-      }
-      final place = result['result'] as Map<String, dynamic>?;
-      final address = place?['formatted_address']?.toString();
-      final location =
-          (place?['geometry'] as Map<String, dynamic>?)?['location']
-              as Map<String, dynamic>?;
-      final latitude = (location?['lat'] as num?)?.toDouble();
-      final longitude = (location?['lng'] as num?)?.toDouble();
-      if (address == null || latitude == null || longitude == null) {
-        throw const FormatException(
-          'Google Places non ha restituito indirizzo e coordinate.',
-        );
-      }
-      if (!mounted || requestVersion != _requestVersion) return;
-      _controller.text = address;
-      widget.onAddressChanged(address);
-      widget.onCoordinatesChanged(latitude, longitude);
-      setState(() {
-        _selected = true;
-        _suggestions = [];
-      });
-    } catch (error) {
-      if (mounted && requestVersion == _requestVersion) {
-        setState(() => _error = 'Indirizzo non selezionato: $error');
-      }
-    } finally {
-      if (mounted && requestVersion == _requestVersion) {
-        setState(() => _loading = false);
-      }
-    }
   }
 
   void _clearSelection() {
@@ -215,6 +195,15 @@ class _AddressSearchInputState extends State<AddressSearchInput> {
     });
     if (!await launchUrl(uri, mode: LaunchMode.externalApplication)) {
       if (mounted) setState(() => _error = 'Impossibile aprire Google Maps.');
+    }
+  }
+
+  Future<void> _openGeoapifyAttribution() async {
+    if (!await launchUrl(
+      Uri.https('www.geoapify.com'),
+      mode: LaunchMode.externalApplication,
+    )) {
+      if (mounted) setState(() => _error = 'Impossibile aprire Geoapify.');
     }
   }
 
@@ -249,6 +238,20 @@ class _AddressSearchInputState extends State<AddressSearchInput> {
                 : null,
           ),
         ),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton(
+            style: TextButton.styleFrom(
+              foregroundColor: Theme.of(context).colorScheme.onSurfaceVariant,
+              minimumSize: Size.zero,
+              padding: EdgeInsets.zero,
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              textStyle: Theme.of(context).textTheme.labelSmall,
+            ),
+            onPressed: _openGeoapifyAttribution,
+            child: const Text('Powered by Geoapify'),
+          ),
+        ),
         if (_suggestions.isNotEmpty)
           Container(
             margin: const EdgeInsets.only(top: 4),
@@ -259,22 +262,19 @@ class _AddressSearchInputState extends State<AddressSearchInput> {
             ),
             child: Column(
               children: _suggestions.map((suggestion) {
-                final formatting =
-                    suggestion['structured_formatting']
-                        as Map<String, dynamic>?;
+                final mainText =
+                    suggestion['address_line1'] ?? suggestion['formatted'];
+                final secondaryText = suggestion['address_line2'];
                 return ListTile(
                   dense: true,
                   leading: const Icon(Icons.place_outlined),
                   title: Text(
-                    (formatting?['main_text'] ??
-                            suggestion['description'] ??
-                            '')
-                        .toString(),
+                    (mainText ?? '').toString(),
                     style: const TextStyle(fontWeight: FontWeight.w600),
                   ),
-                  subtitle: formatting?['secondary_text'] == null
+                  subtitle: secondaryText == null
                       ? null
-                      : Text(formatting!['secondary_text'].toString()),
+                      : Text(secondaryText.toString()),
                   onTap: () => _selectSuggestion(suggestion),
                 );
               }).toList(),

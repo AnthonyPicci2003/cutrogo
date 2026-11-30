@@ -1,27 +1,13 @@
 import { getAdminSession } from "@/lib/admin";
 import { connection } from "next/server";
 
-type GooglePlace = {
-  place_id: string;
-  description: string;
-  structured_formatting?: {
-    main_text?: string;
-    secondary_text?: string;
-  };
+type GeoapifyPlace = {
+  formatted?: unknown;
+  address_line1?: unknown;
+  address_line2?: unknown;
+  lat?: unknown;
+  lon?: unknown;
 };
-
-function googlePlacesUrl(
-  path: string,
-  parameters: Record<string, string>,
-  apiKey: string,
-) {
-  const url = new URL(`https://maps.googleapis.com/maps/api/place/${path}/json`);
-  for (const [name, value] of Object.entries(parameters)) {
-    url.searchParams.set(name, value);
-  }
-  url.searchParams.set("key", apiKey);
-  return url;
-}
 
 async function authorize() {
   try {
@@ -41,30 +27,16 @@ export async function GET(request: Request) {
   const authorizationError = await authorize();
   if (authorizationError) return authorizationError;
 
-  const apiKey = process.env.GOOGLE_MAPS_API_KEY;
+  const apiKey = process.env.GEOAPIFY_API_KEY;
   if (!apiKey) {
     return Response.json(
-      { error: "Configura GOOGLE_MAPS_API_KEY per cercare gli indirizzi." },
+      { error: "Configura GEOAPIFY_API_KEY per cercare gli indirizzi." },
       { status: 503 },
     );
   }
 
   const params = new URL(request.url).searchParams;
   const input = params.get("input")?.trim();
-  const placeId = params.get("placeId")?.trim();
-  if (input && placeId) {
-    return Response.json(
-      { error: "Richiesta di ricerca non valida." },
-      { status: 400 },
-    );
-  }
-
-  if (placeId) {
-    if (placeId.length > 200) {
-      return Response.json({ error: "Identificativo non valido." }, { status: 400 });
-    }
-    return getPlaceDetails(placeId, apiKey);
-  }
   if (!input || input.length < 3 || input.length > 200) {
     return Response.json(
       { error: "Inserisci almeno tre caratteri per cercare." },
@@ -76,99 +48,78 @@ export async function GET(request: Request) {
 
 async function getSuggestions(input: string, apiKey: string) {
   try {
-    const response = await fetch(
-      googlePlacesUrl("autocomplete", {
-        input,
-        components: "country:it",
-        language: "it",
-      }, apiKey),
-      { cache: "no-store" },
-    );
+    const url = new URL("https://api.geoapify.com/v1/geocode/autocomplete");
+    url.searchParams.set("text", input);
+    url.searchParams.set("filter", "countrycode:it");
+    url.searchParams.set("lang", "it");
+    url.searchParams.set("limit", "5");
+    url.searchParams.set("format", "json");
+    url.searchParams.set("apiKey", apiKey);
+
+    const response = await fetch(url, { cache: "no-store" });
     if (!response.ok) {
-      return Response.json(
-        { error: "Google Places non è raggiungibile. Riprova." },
-        { status: 502 },
-      );
-    }
-    const result = (await response.json()) as {
-      status?: string;
-      error_message?: string;
-      predictions?: GooglePlace[];
-    };
-    if (result.status !== "OK" && result.status !== "ZERO_RESULTS") {
-      console.error("Google Places autocomplete failed", result.status);
+      console.error("Geoapify autocomplete failed", response.status);
       return Response.json(
         {
           error:
-            result.status === "OVER_QUERY_LIMIT"
-              ? "Quota Google Places esaurita. Riprova più tardi."
-              : result.status === "REQUEST_DENIED"
-                ? "Google Places non autorizza questa chiave API."
-                : "Ricerca indirizzi non riuscita.",
+            response.status === 429
+              ? "Limite di richieste Geoapify raggiunto. Riprova più tardi."
+              : response.status === 401 || response.status === 403
+                ? "Geoapify non autorizza questa chiave API."
+                : "Geoapify non è raggiungibile. Riprova.",
         },
-        { status: result.status === "OVER_QUERY_LIMIT" ? 429 : 502 },
+        { status: response.status === 429 ? 429 : 502 },
       );
     }
-    return Response.json({
-      suggestions: (result.predictions ?? []).slice(0, 5).map((place) => ({
-        placeId: place.place_id,
-        description: place.description,
+
+    const result = (await response.json()) as {
+      results?: GeoapifyPlace[];
+    };
+    const suggestions: {
+      id: string;
+      description: string;
+      mainText: string;
+      secondaryText: string;
+      latitude: number;
+      longitude: number;
+    }[] = [];
+
+    for (const place of result.results ?? []) {
+      const description =
+        typeof place.formatted === "string" ? place.formatted : "";
+      const latitude = place.lat;
+      const longitude = place.lon;
+      if (
+        !description ||
+        typeof latitude !== "number" ||
+        !Number.isFinite(latitude) ||
+        typeof longitude !== "number" ||
+        !Number.isFinite(longitude)
+      ) {
+        continue;
+      }
+
+      suggestions.push({
+        id: String(suggestions.length),
+        description,
         mainText:
-          place.structured_formatting?.main_text ?? place.description,
-        secondaryText: place.structured_formatting?.secondary_text ?? "",
-      })),
+          typeof place.address_line1 === "string" && place.address_line1
+            ? place.address_line1
+            : description,
+        secondaryText:
+          typeof place.address_line2 === "string" ? place.address_line2 : "",
+        latitude,
+        longitude,
+      });
+    }
+
+    return Response.json({
+      suggestions: suggestions.slice(0, 5),
     });
   } catch (error) {
-    console.error("CutroGo Google Places autocomplete request failed", error);
+    console.error("CutroGo Geoapify autocomplete request failed", error);
     return Response.json(
       { error: "Errore di rete durante la ricerca indirizzi." },
-      { status: 502 },
-    );
-  }
-}
-
-async function getPlaceDetails(placeId: string, apiKey: string) {
-  try {
-    const response = await fetch(
-      googlePlacesUrl("details", {
-        place_id: placeId,
-        fields: "formatted_address,geometry/location",
-        language: "it",
-      }, apiKey),
-      { cache: "no-store" },
-    );
-    if (!response.ok) {
-      return Response.json(
-        { error: "Dettagli indirizzo non disponibili. Riprova." },
-        { status: 502 },
-      );
-    }
-    const result = (await response.json()) as {
-      status?: string;
-      result?: {
-        formatted_address?: string;
-        geometry?: { location?: { lat?: number; lng?: number } };
-      };
-    };
-    const address = result.result?.formatted_address;
-    const latitude = result.result?.geometry?.location?.lat;
-    const longitude = result.result?.geometry?.location?.lng;
-    if (
-      result.status !== "OK" ||
-      !address ||
-      typeof latitude !== "number" ||
-      typeof longitude !== "number"
-    ) {
-      return Response.json(
-        { error: "Google Places non ha restituito le coordinate." },
-        { status: 502 },
-      );
-    }
-    return Response.json({ place: { address, latitude, longitude } });
-  } catch (error) {
-    console.error("CutroGo Google Places details request failed", error);
-    return Response.json(
-      { error: "Errore di rete durante il caricamento dell’indirizzo." },
       { status: 502 },
     );
   }
