@@ -10,6 +10,6 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('CutroGo'), findsOneWidget);
-    expect(find.textContaining('Backend non configurato'), findsOneWidget);
+    expect(find.textContaining('Anteprima: collega Supabase'), findsOneWidget);
   });
 }

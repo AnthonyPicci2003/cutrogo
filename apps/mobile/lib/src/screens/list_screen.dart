@@ -109,29 +109,38 @@ class _ListScreenState extends State<ListScreen> {
                     child: Text('Categorie non disponibili: ${snapshot.error}'),
                   );
                 }
-                return Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-                  child: DropdownButtonFormField<String?>(
-                    initialValue: _categoryId,
-                    decoration: const InputDecoration(labelText: 'Categoria'),
-                    items: [
-                      const DropdownMenuItem<String?>(
-                        value: null,
-                        child: Text('Tutte le categorie'),
+                return SizedBox(
+                  height: 44,
+                  child: ListView(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    scrollDirection: Axis.horizontal,
+                    children: [
+                      ChoiceChip(
+                        label: const Text('Tutte'),
+                        selected: _categoryId == null,
+                        onSelected: (_) {
+                          setState(() {
+                            _categoryId = null;
+                            _items = _load();
+                          });
+                        },
                       ),
                       ...?snapshot.data?.map(
-                        (category) => DropdownMenuItem<String?>(
-                          value: category['id'].toString(),
-                          child: Text(category['name'].toString()),
+                        (category) => Padding(
+                          padding: const EdgeInsets.only(left: 8),
+                          child: ChoiceChip(
+                            label: Text(category['name'].toString()),
+                            selected: _categoryId == category['id'].toString(),
+                            onSelected: (_) {
+                              setState(() {
+                                _categoryId = category['id'].toString();
+                                _items = _load();
+                              });
+                            },
+                          ),
                         ),
                       ),
                     ],
-                    onChanged: (value) {
-                      setState(() {
-                        _categoryId = value;
-                        _items = _load();
-                      });
-                    },
                   ),
                 );
               },
@@ -228,24 +237,74 @@ class _ContentTile extends StatelessWidget {
                 '')
             .toString();
     final id = row['id'].toString();
-    return GlassPanel(
+    final eventDate = isEvent
+        ? DateTime.tryParse(row['starts_at']?.toString() ?? '')?.toLocal()
+        : null;
+    return AppPanel(
       child: ListTile(
         contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-        leading: CircleAvatar(
-          backgroundColor: colors.primary.withValues(alpha: .12),
-          child: Icon(switch (kind) {
-            ListKind.businesses => Icons.storefront_outlined,
-            ListKind.events => Icons.event_outlined,
-            ListKind.places => Icons.place_outlined,
-            ListKind.services => Icons.support_agent_outlined,
-          }, color: colors.primary),
-        ),
-        title: Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
+        leading: eventDate == null
+            ? CircleAvatar(
+                backgroundColor: colors.primary.withValues(alpha: .1),
+                child: Icon(switch (kind) {
+                  ListKind.businesses => Icons.storefront_outlined,
+                  ListKind.events => Icons.event_outlined,
+                  ListKind.places => Icons.place_outlined,
+                  ListKind.services => Icons.support_agent_outlined,
+                }, color: colors.primary),
+              )
+            : _EventDateBadge(date: eventDate),
+        title: Text(title, style: Theme.of(context).textTheme.titleMedium),
         subtitle: subtitle.isEmpty
             ? null
             : Text(subtitle, maxLines: 2, overflow: TextOverflow.ellipsis),
         trailing: const Icon(Icons.chevron_right),
         onTap: () => context.push('/detail/${kind.name}/$id'),
+      ),
+    );
+  }
+}
+
+class _EventDateBadge extends StatelessWidget {
+  const _EventDateBadge({required this.date});
+
+  final DateTime date;
+
+  static const _months = [
+    'gen',
+    'feb',
+    'mar',
+    'apr',
+    'mag',
+    'giu',
+    'lug',
+    'ago',
+    'set',
+    'ott',
+    'nov',
+    'dic',
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return SizedBox(
+      width: 52,
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Text(
+            date.day.toString().padLeft(2, '0'),
+            style: Theme.of(context).textTheme.titleLarge?.copyWith(
+              color: colors.primary,
+              fontSize: 24,
+            ),
+          ),
+          Text(
+            _months[date.month - 1],
+            style: Theme.of(context).textTheme.labelSmall,
+          ),
+        ],
       ),
     );
   }
@@ -313,7 +372,7 @@ class _ServicesScreen extends StatelessWidget {
                   padding: const EdgeInsets.all(16),
                   children: snapshot.data!
                       .map(
-                        (row) => GlassPanel(
+                        (row) => AppPanel(
                           margin: const EdgeInsets.only(bottom: 8),
                           child: ListTile(
                             title: Text(row['title'].toString()),

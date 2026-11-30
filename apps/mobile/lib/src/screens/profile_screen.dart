@@ -127,7 +127,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               label: const Text('Accedi o registrati'),
             )
           else ...[
-            GlassPanel(
+            AppPanel(
               child: ListTile(
                 leading: const Icon(Icons.store_mall_directory_outlined),
                 title: const Text('Area attività'),
@@ -138,14 +138,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 onTap: () => context.push('/business-dashboard'),
               ),
             ),
-            GlassPanel(
+            AppPanel(
               child: ListTile(
-                leading: const Icon(Icons.delete_outline, color: Colors.red),
+                leading: Icon(Icons.delete_outline, color: colors.error),
                 title: const Text('Elimina account'),
                 onTap: _deleteAccount,
               ),
             ),
-            GlassPanel(
+            AppPanel(
               child: ListTile(
                 leading: const Icon(Icons.favorite_border),
                 title: const Text('I miei preferiti'),
@@ -153,7 +153,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 onTap: () => context.push('/favorites'),
               ),
             ),
-            GlassPanel(
+            AppPanel(
               child: ListTile(
                 leading: const Icon(Icons.logout),
                 title: const Text('Esci'),

@@ -61,7 +61,7 @@ class FavoritesScreen extends StatelessWidget {
                   padding: const EdgeInsets.all(16),
                   children: snapshot.data!
                       .map(
-                        (item) => GlassPanel(
+                        (item) => AppPanel(
                           margin: const EdgeInsets.only(bottom: 8),
                           child: ListTile(
                             leading: Icon(Icons.favorite, color: primary),

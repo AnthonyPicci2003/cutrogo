@@ -230,7 +230,7 @@ class _DetailScreenState extends State<DetailScreen> {
             children: [
               if (imageUrl != null)
                 ClipRRect(
-                  borderRadius: BorderRadius.circular(22),
+                  borderRadius: BorderRadius.circular(12),
                   child: CachedNetworkImage(
                     imageUrl: imageUrl,
                     height: 220,
@@ -248,13 +248,7 @@ class _DetailScreenState extends State<DetailScreen> {
                   ),
                 ),
               const SizedBox(height: 18),
-              Text(
-                title,
-                style: const TextStyle(
-                  fontSize: 30,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
+              Text(title, style: Theme.of(context).textTheme.displaySmall),
               if (description.isNotEmpty) ...[
                 const SizedBox(height: 12),
                 Text(
@@ -306,11 +300,13 @@ class _DetailScreenState extends State<DetailScreen> {
                   text: item['price_label'].toString(),
                 ),
               if (item['starts_at'] != null)
-                _DetailLine(
-                  icon: Icons.schedule,
-                  text: DateTime.parse(
+                _EventSchedule(
+                  startsAt: DateTime.parse(
                     item['starts_at'].toString(),
-                  ).toLocal().toString(),
+                  ).toLocal(),
+                  endsAt: item['ends_at'] == null
+                      ? null
+                      : DateTime.parse(item['ends_at'].toString()).toLocal(),
                 ),
               if (item['source_url'] != null)
                 _DetailLine(
@@ -355,6 +351,77 @@ class _DetailScreenState extends State<DetailScreen> {
   };
 }
 
+class _EventSchedule extends StatelessWidget {
+  const _EventSchedule({required this.startsAt, this.endsAt});
+
+  final DateTime startsAt;
+  final DateTime? endsAt;
+
+  static const _weekdays = [
+    'Lunedì',
+    'Martedì',
+    'Mercoledì',
+    'Giovedì',
+    'Venerdì',
+    'Sabato',
+    'Domenica',
+  ];
+  static const _months = [
+    'gennaio',
+    'febbraio',
+    'marzo',
+    'aprile',
+    'maggio',
+    'giugno',
+    'luglio',
+    'agosto',
+    'settembre',
+    'ottobre',
+    'novembre',
+    'dicembre',
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final startTime =
+        '${startsAt.hour.toString().padLeft(2, '0')}:${startsAt.minute.toString().padLeft(2, '0')}';
+    final endTime = endsAt == null
+        ? null
+        : '${endsAt!.hour.toString().padLeft(2, '0')}:${endsAt!.minute.toString().padLeft(2, '0')}';
+
+    return AppPanel(
+      padding: const EdgeInsets.all(16),
+      child: Row(
+        children: [
+          Icon(Icons.event_outlined, color: colors.primary, size: 24),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '${_weekdays[startsAt.weekday - 1]} ${startsAt.day} ${_months[startsAt.month - 1]}',
+                  style: Theme.of(
+                    context,
+                  ).textTheme.titleLarge?.copyWith(color: colors.primary),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  endTime == null
+                      ? 'Alle $startTime'
+                      : 'Dalle $startTime alle $endTime',
+                  style: Theme.of(context).textTheme.bodyMedium,
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _BusinessHours extends StatelessWidget {
   const _BusinessHours({required this.businessId});
 
@@ -393,7 +460,7 @@ class _BusinessHours extends StatelessWidget {
         if (snapshot.data!.isEmpty) {
           return const SizedBox.shrink();
         }
-        return GlassPanel(
+        return AppPanel(
           padding: const EdgeInsets.all(14),
           child: Padding(
             padding: const EdgeInsets.all(14),

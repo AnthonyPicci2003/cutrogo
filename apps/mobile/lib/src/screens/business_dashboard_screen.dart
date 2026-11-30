@@ -255,10 +255,11 @@ class _BusinessCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
     final canEdit =
         business['membership_status'] == 'active' &&
         (business['status'] == 'published' || business['status'] == 'draft');
-    return GlassPanel(
+    return AppPanel(
       child: ListTile(
         title: Text(business['name'].toString()),
         subtitle: Text(
@@ -282,7 +283,7 @@ class _BusinessCard extends StatelessWidget {
                   PopupMenuItem(value: 'hours', child: Text('Gestisci orari')),
                 ],
               )
-            : const Icon(Icons.hourglass_top, color: Color(0xFF8A5A00)),
+            : Icon(Icons.hourglass_top, color: colors.secondary),
       ),
     );
   }
