@@ -150,7 +150,9 @@ export async function saveResource(
       if (error) throw error;
     }
 
-    revalidatePath(`/${resourceInput}`);
+    revalidatePath(
+      resourceInput === "business-hours" ? "/businesses" : `/${resourceInput}`,
+    );
     revalidatePath("/dashboard");
     return { success: true, id: savedId };
   } catch (error) {
@@ -174,7 +176,9 @@ export async function deleteResource(
     const { error } = await supabase.from(definition.table).delete().eq("id", idInput);
     if (error) throw error;
 
-    revalidatePath(`/${resourceInput}`);
+    revalidatePath(
+      resourceInput === "business-hours" ? "/businesses" : `/${resourceInput}`,
+    );
     revalidatePath("/dashboard");
     return { success: true };
   } catch (error) {

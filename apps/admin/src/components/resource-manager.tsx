@@ -20,6 +20,7 @@ type ResourceManagerProps = {
   records: ResourceRecord[];
   options: Record<string, ResourceOption[]>;
   eventCategoriesByEvent: Record<string, string[]>;
+  businessHours?: ResourceRecord[];
 };
 
 const uploadBuckets: Partial<Record<ResourceName, string>> = {
@@ -69,14 +70,20 @@ export function ResourceManager({
   records,
   options,
   eventCategoriesByEvent,
+  businessHours = [],
 }: ResourceManagerProps) {
-  const definition = getResourceDefinition(resource);
+  const [showBusinessHours, setShowBusinessHours] = useState(false);
+  const isBusinessManager = resource === "businesses";
+  const managedResource =
+    isBusinessManager && showBusinessHours ? "business-hours" : resource;
+  const definition = getResourceDefinition(managedResource);
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [editing, setEditing] = useState<ResourceRecord | null>(null);
   const [values, setValues] = useState<Record<string, string>>({});
   const [eventCategoryIds, setEventCategoryIds] = useState<string[]>([]);
   const [message, setMessage] = useState("");
+  const [messageIsError, setMessageIsError] = useState(false);
   const [search, setSearch] = useState("");
   const [eventFilter, setEventFilter] = useState("all");
   const [currentTime, setCurrentTime] = useState(0);
@@ -91,9 +98,21 @@ export function ResourceManager({
 
   if (!definition) return null;
   const fields = definition.fields;
-  const isEventList = resource === "events";
+  const isEventList = managedResource === "events";
+  const isBusinessHours = managedResource === "business-hours";
+  const isWideForm =
+    managedResource === "businesses" ||
+    managedResource === "business-hours" ||
+    isEventList;
+  const currentRecords = isBusinessHours ? businessHours : records;
+  const businessNames = new Map(
+    (options.businesses ?? []).map((business) => [
+      business.value,
+      business.label,
+    ]),
+  );
   const now = currentTime;
-  const matchingRecords = records.filter((record) => {
+  const matchingRecords = currentRecords.filter((record) => {
     const status = String(record.status ?? "");
     const startsAt = new Date(String(record.starts_at ?? "")).getTime();
     const isPast = Number.isFinite(startsAt) && startsAt < now;
@@ -107,6 +126,15 @@ export function ResourceManager({
       ? [record.title, record.venue_name, record.address, record.summary]
           .map((value) => String(value ?? ""))
           .join(" ")
+      : isBusinessHours
+        ? [
+            businessNames.get(String(record.business_id)),
+            weekdayLabel(record.weekday),
+            record.opens_at,
+            record.closes_at,
+          ]
+            .map((value) => String(value ?? ""))
+            .join(" ")
       : Object.values(record)
           .map((value) => String(value ?? ""))
           .join(" ");
@@ -125,16 +153,38 @@ export function ResourceManager({
         if (firstPast !== secondPast) return firstPast ? 1 : -1;
         return firstPast ? secondDate - firstDate : firstDate - secondDate;
       })
+    : isBusinessHours
+      ? [...matchingRecords].sort((first, second) => {
+          const firstBusiness =
+            businessNames.get(String(first.business_id)) ?? "";
+          const secondBusiness =
+            businessNames.get(String(second.business_id)) ?? "";
+          return (
+            firstBusiness.localeCompare(secondBusiness, "it-IT") ||
+            Number(first.weekday) - Number(second.weekday)
+          );
+        })
     : matchingRecords;
   const eventFilterCounts = {
-    all: records.length,
-    draft: records.filter((record) => record.status === "draft").length,
-    published: records.filter((record) => record.status === "published").length,
-    past: records.filter((record) => {
+    all: currentRecords.length,
+    draft: currentRecords.filter((record) => record.status === "draft").length,
+    published: currentRecords.filter((record) => record.status === "published").length,
+    past: currentRecords.filter((record) => {
       const startsAt = new Date(String(record.starts_at ?? "")).getTime();
       return Number.isFinite(startsAt) && startsAt < now;
     }).length,
   };
+
+  function changeBusinessView(showHours: boolean) {
+    setShowBusinessHours(showHours);
+    setEditing(null);
+    setValues({});
+    setMessage("");
+    setMessageIsError(false);
+    setSearch("");
+    setEventCategoryIds([]);
+    setEventFilter("all");
+  }
 
   function startCreate() {
     setEditing(null);
@@ -153,6 +203,7 @@ export function ResourceManager({
       ),
     );
     setMessage("");
+    setMessageIsError(false);
     setEventCategoryIds([]);
   }
 
@@ -167,6 +218,7 @@ export function ResourceManager({
       ),
     );
     setMessage("");
+    setMessageIsError(false);
     setEventCategoryIds(
       eventCategoriesByEvent[String(record.id)] ?? [],
     );
@@ -174,18 +226,30 @@ export function ResourceManager({
 
   function handleSave(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (
+      isBusinessHours &&
+      values.is_closed !== "true" &&
+      values.opens_at >= values.closes_at
+    ) {
+      setMessage("L’orario di chiusura deve essere successivo all’apertura.");
+      setMessageIsError(true);
+      return;
+    }
+
     startTransition(() => {
       void saveResource(
-        resource,
+        managedResource,
         editing?.id ? String(editing.id) : null,
         values,
         eventCategoryIds,
       ).then((result) => {
         if (result.error) {
           setMessage(result.error);
+          setMessageIsError(true);
           return;
         }
         setMessage("Modifiche salvate.");
+        setMessageIsError(false);
         setEditing(null);
         setValues({});
         setEventCategoryIds([]);
@@ -199,8 +263,9 @@ export function ResourceManager({
       return;
     }
     startTransition(() => {
-      void deleteResource(resource, String(record.id)).then((result) => {
+      void deleteResource(managedResource, String(record.id)).then((result) => {
         setMessage(result.error ?? "Record eliminato.");
+        setMessageIsError(Boolean(result.error));
         router.refresh();
       });
     });
@@ -208,14 +273,16 @@ export function ResourceManager({
 
   async function uploadImage(field: ResourceField, file: File) {
     const recordId = editing?.id;
-    const bucket = uploadBuckets[resource as ResourceName];
+    const bucket = uploadBuckets[managedResource as ResourceName];
     const client = createSupabaseBrowserClient();
     if (!recordId || !bucket || !client) {
       setMessage("Salva prima il record e configura la sessione Supabase.");
+      setMessageIsError(true);
       return;
     }
     if (!file.type.startsWith("image/") || file.size > 10 * 1024 * 1024) {
       setMessage("Carica un’immagine valida di massimo 10 MB.");
+      setMessageIsError(true);
       return;
     }
 
@@ -224,19 +291,65 @@ export function ResourceManager({
     const { error } = await client.storage.from(bucket).upload(path, file);
     if (error) {
       setMessage("Upload non riuscito. Verifica le policy Storage e riprova.");
+      setMessageIsError(true);
       console.error("CutroGo admin media upload failed", error);
       return;
     }
     setValues((current) => ({ ...current, [field.name]: path }));
     setMessage("Immagine caricata. Salva il modulo per associare il percorso.");
+    setMessageIsError(false);
   }
 
   return (
-    <div className="resource-grid">
-      <form className="panel resource-form" onSubmit={handleSave}>
+    <>
+      {isBusinessManager && (
+        <div className="resource-switcher" role="group" aria-label="Sezione attività">
+          <button
+            aria-pressed={!showBusinessHours}
+            className="resource-switcher-button"
+            onClick={() => changeBusinessView(false)}
+            type="button"
+          >
+            Attività
+          </button>
+          <button
+            aria-pressed={showBusinessHours}
+            className="resource-switcher-button"
+            onClick={() => changeBusinessView(true)}
+            type="button"
+          >
+            Orari di apertura
+          </button>
+        </div>
+      )}
+      <div className={`resource-grid${isWideForm ? " resource-grid-wide" : ""}`}>
+      <form
+        className={`panel resource-form${isWideForm ? " resource-form-horizontal" : ""}`}
+        onSubmit={handleSave}
+      >
         <div>
-          <p className="eyebrow">{editing ? "Modifica" : "Nuovo record"}</p>
-          <h2>{editing ? "Aggiorna scheda" : "Crea scheda"}</h2>
+          <p className="eyebrow">
+            {editing
+              ? "Modifica"
+              : isBusinessHours
+                ? "Nuovi orari"
+                : isEventList
+                  ? "Nuovo evento"
+                  : isBusinessManager
+                    ? "Nuova attività"
+                    : "Nuovo record"}
+          </p>
+          <h2>
+            {editing
+              ? "Aggiorna scheda"
+              : isBusinessHours
+                ? "Aggiungi orario"
+                : isEventList
+                  ? "Crea evento"
+                  : isBusinessManager
+                    ? "Crea attività"
+                    : "Crea scheda"}
+          </h2>
         </div>
         {fields.map((field) => (
           <ResourceInput
@@ -245,6 +358,12 @@ export function ResourceManager({
             options={options}
             value={values[field.name] ?? ""}
             disabled={pending}
+            required={
+              field.required ||
+              (isBusinessHours &&
+                values.is_closed !== "true" &&
+                (field.name === "opens_at" || field.name === "closes_at"))
+            }
             recordId={editing?.id ? String(editing.id) : null}
             onChange={(value) =>
               setValues((current) => ({ ...current, [field.name]: value }))
@@ -252,30 +371,32 @@ export function ResourceManager({
             onUpload={(file) => uploadImage(field, file)}
           />
         ))}
-        {resource === "events" && (
-          <fieldset className="field">
+        {isEventList && (
+          <fieldset className="field category-fieldset">
             <legend>Categorie</legend>
-            {(options["event-categories"] ?? []).map((category) => (
-              <label className="checkbox-option" key={category.value}>
-                <input
-                  checked={eventCategoryIds.includes(category.value)}
-                  disabled={pending}
-                  onChange={(event) =>
-                    setEventCategoryIds((current) =>
-                      event.currentTarget.checked
-                        ? [...current, category.value]
-                        : current.filter((value) => value !== category.value),
-                    )
-                  }
-                  type="checkbox"
-                />
-                {category.label}
-              </label>
-            ))}
+            <div className="category-checkbox-grid">
+              {(options["event-categories"] ?? []).map((category) => (
+                <label className="checkbox-option" key={category.value}>
+                  <input
+                    checked={eventCategoryIds.includes(category.value)}
+                    disabled={pending}
+                    onChange={(event) =>
+                      setEventCategoryIds((current) =>
+                        event.currentTarget.checked
+                          ? [...current, category.value]
+                          : current.filter((value) => value !== category.value),
+                      )
+                    }
+                    type="checkbox"
+                  />
+                  <span>{category.label}</span>
+                </label>
+              ))}
+            </div>
           </fieldset>
         )}
         {message && (
-          <p className={message.includes("non riusc") ? "alert alert-error" : "alert"}>
+          <p className={messageIsError ? "alert alert-error" : "alert"}>
             {message}
           </p>
         )}
@@ -300,19 +421,33 @@ export function ResourceManager({
         <div className="resource-list-header">
           <div>
             <strong>
-              {isEventList
+              {isBusinessHours
+                ? `${visibleRecords.length} ${visibleRecords.length === 1 ? "orario" : "orari"}`
+                : isEventList
                 ? `${visibleRecords.length} ${visibleRecords.length === 1 ? "evento" : "eventi"}`
                 : `${visibleRecords.length} record`}
             </strong>
-            <div className="muted tiny">Massimo 100 voci mostrate</div>
+            <div className="muted tiny">
+              {isBusinessHours
+                ? "Orari collegati alle attività"
+                : "Massimo 100 voci mostrate"}
+            </div>
           </div>
           <button className="button button-secondary" onClick={startCreate} type="button">
-            Nuovo {isEventList ? "evento" : "record"}
+            Nuovo{" "}
+            {isBusinessHours
+              ? "orario"
+              : isEventList
+                ? "evento"
+                : isBusinessManager
+                  ? "attività"
+                  : "record"}
           </button>
         </div>
-        {isEventList && (
-          <div className="event-list-tools">
-            <div className="event-filters" aria-label="Filtra gli eventi" role="group">
+        {(isEventList || isBusinessHours) && (
+          <div className="resource-list-tools">
+            {isEventList && (
+              <div className="event-filters" aria-label="Filtra gli eventi" role="group">
               {[
                 ["all", "Tutti"],
                 ["draft", "Bozze"],
@@ -333,27 +468,38 @@ export function ResourceManager({
                   <span>{eventFilterCounts[value as keyof typeof eventFilterCounts]}</span>
                 </button>
               ))}
-            </div>
-            <label className="event-search">
-              <span className="visually-hidden">Cerca per titolo o luogo</span>
+              </div>
+            )}
+            <label className="resource-search">
+              <span className="visually-hidden">
+                {isBusinessHours
+                  ? "Cerca per attività o giorno"
+                  : "Cerca per titolo o luogo"}
+              </span>
               <svg aria-hidden="true" viewBox="0 0 24 24">
                 <circle cx="10.8" cy="10.8" r="6.8" />
                 <path d="m16 16 4.5 4.5" />
               </svg>
               <input
                 onChange={(event) => setSearch(event.currentTarget.value)}
-                placeholder="Cerca per titolo o luogo"
+                placeholder={
+                  isBusinessHours
+                    ? "Cerca attività o giorno"
+                    : "Cerca per titolo o luogo"
+                }
                 type="search"
                 value={search}
               />
             </label>
           </div>
         )}
-        {records.length === 0 ? (
+        {currentRecords.length === 0 ? (
           <div className="empty-state">
-            {isEventList
-              ? "Ancora nessun evento. Crea il primo appuntamento."
-              : "Ancora nessun contenuto. Crea la prima scheda."}
+            {isBusinessHours
+              ? "Ancora nessun orario. Aggiungi la prima apertura."
+              : isEventList
+                ? "Ancora nessun evento. Crea il primo appuntamento."
+                : "Ancora nessun contenuto. Crea la prima scheda."}
           </div>
         ) : visibleRecords.length === 0 ? (
           <div className="empty-state">Nessun risultato per questa ricerca.</div>
@@ -362,10 +508,25 @@ export function ResourceManager({
             <table>
               <thead>
                 <tr>
-                  <th>{isEventList ? "Evento" : "Nome"}</th>
-                  <th>Stato</th>
-                  {isEventList && <th>Data</th>}
-                  {!isEventList && <th>Aggiornato</th>}
+                  <th>
+                    {isBusinessHours
+                      ? "Attività"
+                      : isEventList
+                        ? "Evento"
+                        : "Nome"}
+                  </th>
+                  {isBusinessHours ? (
+                    <>
+                      <th>Giorno</th>
+                      <th>Orario</th>
+                    </>
+                  ) : (
+                    <>
+                      <th>Stato</th>
+                      {isEventList && <th>Data</th>}
+                      {!isEventList && <th>Aggiornato</th>}
+                    </>
+                  )}
                   <th aria-label="Azioni" />
                 </tr>
               </thead>
@@ -376,7 +537,12 @@ export function ResourceManager({
                   return (
                     <tr key={String(record.id)}>
                       <td>
-                        {isEventList ? (
+                        {isBusinessHours ? (
+                          <strong>
+                            {businessNames.get(String(record.business_id)) ??
+                              "Attività non disponibile"}
+                          </strong>
+                        ) : isEventList ? (
                           <div className="event-row-title">
                             <div className="event-date">
                               <strong>
@@ -407,15 +573,31 @@ export function ResourceManager({
                           </>
                         )}
                       </td>
-                      <td>
-                        {status ? (
-                          <span className={`badge badge-${String(status)}`}>
-                            {labelForStatus(status)}
-                          </span>
-                        ) : (
-                          <span className="muted">—</span>
-                        )}
-                      </td>
+                      {isBusinessHours ? (
+                        <>
+                          <td>{weekdayLabel(record.weekday)}</td>
+                          <td>
+                            {record.is_closed ? (
+                              <span className="badge badge-archived">Chiuso</span>
+                            ) : (
+                              <span className="business-hours-value">
+                                {String(record.opens_at ?? "").slice(0, 5)} –{" "}
+                                {String(record.closes_at ?? "").slice(0, 5)}
+                              </span>
+                            )}
+                          </td>
+                        </>
+                      ) : (
+                        <td>
+                          {status ? (
+                            <span className={`badge badge-${String(status)}`}>
+                              {labelForStatus(status)}
+                            </span>
+                          ) : (
+                            <span className="muted">—</span>
+                          )}
+                        </td>
+                      )}
                       {isEventList ? (
                         <td className="muted tiny">
                           {new Date(String(record.starts_at)).toLocaleTimeString(
@@ -423,13 +605,13 @@ export function ResourceManager({
                             { hour: "2-digit", minute: "2-digit" },
                           )}
                         </td>
-                      ) : (
+                      ) : !isBusinessHours ? (
                         <td className="muted tiny">
                           {record.updated_at
                             ? new Date(String(record.updated_at)).toLocaleDateString("it-IT")
                             : "—"}
                         </td>
-                      )}
+                      ) : null}
                       <td>
                         <div className="table-actions">
                           <button
@@ -456,7 +638,18 @@ export function ResourceManager({
           </div>
         )}
       </section>
-    </div>
+      </div>
+    </>
+  );
+}
+
+function weekdayLabel(value: unknown) {
+  const weekdayField = getResourceDefinition("business-hours")?.fields.find(
+    (field) => field.name === "weekday",
+  );
+  return (
+    weekdayField?.options?.find((option) => option.value === String(value))
+      ?.label ?? "Giorno non impostato"
   );
 }
 
@@ -465,6 +658,7 @@ type ResourceInputProps = {
   options: Record<string, ResourceOption[]>;
   value: string;
   disabled: boolean;
+  required: boolean;
   recordId: string | null;
   onChange: (value: string) => void;
   onUpload: (file: File) => void;
@@ -475,13 +669,14 @@ function ResourceInput({
   options,
   value,
   disabled,
+  required,
   recordId,
   onChange,
   onUpload,
 }: ResourceInputProps) {
   if (field.kind === "checkbox") {
     return (
-      <label className="field">
+      <label className="field field-checkbox">
         <span>{field.label}</span>
         <input
           checked={value === "true"}
@@ -489,6 +684,7 @@ function ResourceInput({
           onChange={(event) => onChange(String(event.currentTarget.checked))}
           type="checkbox"
         />
+        <span className="checkbox-switch" aria-hidden="true" />
       </label>
     );
   }
@@ -525,10 +721,10 @@ function ResourceInput({
         <select
           disabled={disabled}
           onChange={(event) => onChange(event.currentTarget.value)}
-          required={field.required}
+          required={required}
           value={value}
         >
-          {!field.required && <option value="">Nessuno</option>}
+          {!required && <option value="">Nessuno</option>}
           {choices.map((option) => (
             <option key={option.value} value={option.value}>
               {option.label}
@@ -546,7 +742,7 @@ function ResourceInput({
         <textarea
           disabled={disabled}
           onChange={(event) => onChange(event.currentTarget.value)}
-          required={field.required}
+          required={required}
           value={value}
         />
       </label>
@@ -559,7 +755,7 @@ function ResourceInput({
       <input
         disabled={disabled}
         onChange={(event) => onChange(event.currentTarget.value)}
-        required={field.required}
+        required={required}
         step={field.kind === "number" ? "any" : undefined}
         type={field.kind}
         value={value}

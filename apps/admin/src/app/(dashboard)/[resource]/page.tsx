@@ -1,4 +1,4 @@
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { connection } from "next/server";
 
 import { ResourceManager } from "@/components/resource-manager";
@@ -26,6 +26,7 @@ export const instant = false;
 export default async function ResourcePage({ params }: ResourcePageProps) {
   await connection();
   const { resource } = await params;
+  if (resource === "business-hours") redirect("/businesses");
   const definition = getResourceDefinition(resource);
   if (!definition) notFound();
 
@@ -62,6 +63,7 @@ export default async function ResourcePage({ params }: ResourcePageProps) {
         .filter((source): source is string => Boolean(source)),
     ),
   ];
+  if (resource === "businesses") sourceNames.push("businesses");
   const options: Record<string, ResourceOption[]> = {};
   for (const source of sourceNames) {
     const sourceDefinition = sourceTables[source];
@@ -78,6 +80,18 @@ export default async function ResourcePage({ params }: ResourcePageProps) {
   }
 
   let eventCategoriesByEvent: Record<string, string[]> = {};
+  let businessHours: Record<string, unknown>[] = [];
+  if (resource === "businesses") {
+    const { data: hours, error: hoursError } = await supabase
+      .from("business_hours")
+      .select("id,business_id,weekday,opens_at,closes_at,is_closed")
+      .order("business_id")
+      .order("weekday")
+      .limit(500);
+    if (hoursError) throw hoursError;
+    businessHours = (hours ?? []) as Record<string, unknown>[];
+  }
+
   if (resource === "events") {
     const { data, error: linksError } = await supabase
       .from("event_category_links")
@@ -111,15 +125,19 @@ export default async function ResourcePage({ params }: ResourcePageProps) {
           <p className="eyebrow">Catalogo CutroGo</p>
           <h1>{definition.title}</h1>
           <p className="muted">
-            Crea, aggiorna e pubblica contenuti collegati al backend.
+            {resource === "businesses"
+              ? "Gestisci le attività e i relativi orari di apertura in un unico spazio."
+              : "Crea, aggiorna e pubblica contenuti collegati al backend."}
           </p>
         </div>
       </header>
       <ResourceManager
+        key={resource}
         resource={resource}
         records={records ?? []}
         options={options}
         eventCategoriesByEvent={eventCategoriesByEvent}
+        businessHours={businessHours}
       />
     </>
   );
