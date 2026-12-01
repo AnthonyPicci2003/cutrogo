@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import { MembershipReview } from "@/components/membership-review";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { connection } from "next/server";
@@ -25,7 +26,17 @@ type ProfileInfo = {
   business_name: string | null;
 };
 
-export default async function RequestsPage() {
+export default function RequestsPage() {
+  return (
+    <Suspense
+      fallback={<section className="panel empty-state">Caricamento richieste…</section>}
+    >
+      <MembershipRequestsContent />
+    </Suspense>
+  );
+}
+
+async function MembershipRequestsContent() {
   await connection();
   const supabase = await createSupabaseServerClient();
   if (!supabase) {

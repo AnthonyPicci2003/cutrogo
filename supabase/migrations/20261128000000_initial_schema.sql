@@ -257,7 +257,7 @@ end;
 $$;
 
 create trigger businesses_protect_status
-before update of status on public.businesses
+before update on public.businesses
 for each row execute function public.prevent_member_status_changes();
 
 create or replace function public.handle_new_user()

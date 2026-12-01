@@ -67,10 +67,10 @@ select is(has_table_privilege('service_role', 'public.businesses', 'delete'), tr
   'trusted server functions retain table access for account deletion');
 
 select is(has_function_privilege(
-  'anon', 'public.submit_business_request(text,text,text,text,text,uuid)', 'execute'
+  'anon', 'public.submit_business_request(text,text,text,text,text,uuid,numeric,numeric)', 'execute'
 ), false, 'anonymous clients cannot execute the business submission function');
 select is(has_function_privilege(
-  'authenticated', 'public.submit_business_request(text,text,text,text,text,uuid)', 'execute'
+  'authenticated', 'public.submit_business_request(text,text,text,text,text,uuid,numeric,numeric)', 'execute'
 ), true, 'signed-in users can submit a checked business request');
 select is(has_function_privilege(
   'anon', 'public.review_business_membership(uuid,boolean)', 'execute'

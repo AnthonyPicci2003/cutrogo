@@ -86,7 +86,9 @@ select is((select count(*)::integer from public.user_roles), 0,
   'ordinary users cannot read global role assignments');
 select results_eq(
   $$with requested as (
-      select public.submit_business_request('Atomic Request', 'rls-atomic-request') as id
+      select public.submit_business_request(
+        'Atomic Request', 'rls-atomic-request', null, null, null, null, null, null
+      ) as id
     )
     select b.status::text from requested r
     join public.businesses b on b.id = r.id$$,
@@ -95,7 +97,9 @@ select results_eq(
 );
 select results_eq(
   $$with requested as (
-      select public.submit_business_request('Atomic Membership', 'rls-atomic-membership') as id
+      select public.submit_business_request(
+        'Atomic Membership', 'rls-atomic-membership', null, null, null, null, null, null
+      ) as id
     )
     select m.status::text from requested r
     join public.business_memberships m on m.business_id = r.id

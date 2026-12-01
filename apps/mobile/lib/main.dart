@@ -14,8 +14,7 @@ const geoapifyApiKey = String.fromEnvironment('GEOAPIFY_API_KEY');
 bool get isSupabaseConfigured =>
     supabaseUrl.startsWith('https://') || supabaseUrl.startsWith('http://');
 
-String get resolvedSupabaseKey =>
-    supabasePublishableKey.isNotEmpty
+String get resolvedSupabaseKey => supabasePublishableKey.isNotEmpty
     ? supabasePublishableKey
     : supabaseAnonKey;
 

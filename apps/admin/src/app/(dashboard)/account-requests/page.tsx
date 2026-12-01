@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import { AccountTypeRequestReview } from "@/components/account-type-request-review";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { connection } from "next/server";
@@ -14,7 +15,17 @@ type ProfileInfo = {
   display_name: string | null;
 };
 
-export default async function AccountRequestsPage() {
+export default function AccountRequestsPage() {
+  return (
+    <Suspense
+      fallback={<section className="panel empty-state">Caricamento richieste…</section>}
+    >
+      <AccountRequestsContent />
+    </Suspense>
+  );
+}
+
+async function AccountRequestsContent() {
   await connection();
   const supabase = await createSupabaseServerClient();
   if (!supabase) {
@@ -30,7 +41,25 @@ export default async function AccountRequestsPage() {
     .select("id,user_id,business_name,created_at")
     .eq("status", "pending")
     .order("created_at");
-  if (error) throw error;
+  if (error) {
+    if (
+      (error.code === "PGRST205" || error.code === "42P01") &&
+      error.message.includes("account_type_change_requests")
+    ) {
+      return (
+        <section className="panel empty-state" role="alert">
+          <h2>Migrazione Supabase necessaria</h2>
+          <p>
+            La tabella per le richieste di cambio account non è disponibile nel
+            progetto collegato. Applica la migrazione{" "}
+            <code>20261201000002_account_type_change_requests.sql</code>; se è
+            già applicata, aggiorna la cache dello schema API di Supabase.
+          </p>
+        </section>
+      );
+    }
+    throw error;
+  }
 
   const userIds = [...new Set(requests.map((request) => request.user_id))];
   const { data: profiles, error: profilesError } = userIds.length

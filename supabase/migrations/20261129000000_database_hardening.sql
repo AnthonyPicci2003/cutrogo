@@ -351,14 +351,14 @@ grant select, insert, update, delete on
   public.profiles,
   public.user_roles,
   public.business_categories,
-  public.businesses,
   public.business_hours,
   public.business_images,
-  public.events,
   public.event_categories,
   public.event_category_links,
   public.places,
   public.useful_services
+to authenticated;
+grant insert, update, delete on public.businesses, public.events
 to authenticated;
 
 grant select on public.business_memberships to authenticated;
