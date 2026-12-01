@@ -1,14 +1,14 @@
 begin;
 
-select plan(20);
+select plan(24);
 
-insert into auth.users (id, email)
+insert into auth.users (id, email, raw_user_meta_data)
 values
-  ('f1000000-0000-4000-8000-000000000001', 'rls-owner-a@example.test'),
-  ('f1000000-0000-4000-8000-000000000002', 'rls-owner-b@example.test'),
-  ('f1000000-0000-4000-8000-000000000003', 'rls-admin@example.test'),
-  ('f1000000-0000-4000-8000-000000000004', 'rls-editor@example.test'),
-  ('f1000000-0000-4000-8000-000000000005', 'rls-superadmin@example.test');
+  ('f1000000-0000-4000-8000-000000000001', 'rls-owner-a@example.test', '{"account_type":"business"}'),
+  ('f1000000-0000-4000-8000-000000000002', 'rls-owner-b@example.test', '{"account_type":"business"}'),
+  ('f1000000-0000-4000-8000-000000000003', 'rls-admin@example.test', '{"account_type":"business"}'),
+  ('f1000000-0000-4000-8000-000000000004', 'rls-editor@example.test', '{"account_type":"business"}'),
+  ('f1000000-0000-4000-8000-000000000005', 'rls-superadmin@example.test', '{"account_type":"business"}');
 
 insert into public.user_roles (user_id, role)
 values
@@ -115,6 +115,21 @@ select is((select status::text from public.business_memberships
 select is((select status::text from public.businesses
   where id = 'f2000000-0000-4000-8000-000000000002'), 'published',
   'approval publishes a business submitted by that requester');
+select throws_ok(
+  $$select public.review_business_membership_with_note('f3000000-0000-4000-8000-000000000003', false, null)$$,
+  '22023', 'A rejection reason is required',
+  'a membership rejection requires a reason'
+);
+select lives_ok(
+  $$select public.review_business_membership_with_note('f3000000-0000-4000-8000-000000000003', false, 'Richiedi una prova di titolarità')$$,
+  'an admin can reject with a reason'
+);
+select is((select review_note from public.business_memberships
+  where id = 'f3000000-0000-4000-8000-000000000003'), 'Richiedi una prova di titolarità',
+  'the rejection reason is recorded');
+select is((select reviewed_by from public.business_memberships
+  where id = 'f3000000-0000-4000-8000-000000000003'), 'f1000000-0000-4000-8000-000000000003'::uuid,
+  'the reviewer identity is recorded');
 select throws_ok(
   $$select public.review_business_membership('f3000000-0000-4000-8000-000000000004', true)$$,
   '42501', 'Cannot review own membership request',

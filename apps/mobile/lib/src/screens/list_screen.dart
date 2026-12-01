@@ -14,6 +14,7 @@ class ListScreen extends StatefulWidget {
   const ListScreen.businesses({super.key}) : kind = ListKind.businesses;
   const ListScreen.events({super.key}) : kind = ListKind.events;
   const ListScreen.discover({super.key}) : kind = ListKind.places;
+  const ListScreen.services({super.key}) : kind = ListKind.services;
 
   final ListKind kind;
 
@@ -26,6 +27,9 @@ class _ListScreenState extends State<ListScreen> {
   late Future<List<Map<String, dynamic>>> _items;
   late Future<List<Map<String, dynamic>>> _categories;
   String? _categoryId;
+  final List<Map<String, dynamic>> _moreItems = [];
+  bool _loadingMore = false;
+  bool _hasMore = true;
 
   String get _title => switch (widget.kind) {
     ListKind.businesses => 'Attività',
@@ -67,8 +71,57 @@ class _ListScreenState extends State<ListScreen> {
 
   Future<void> _refresh() async {
     final next = _load();
-    setState(() => _items = next);
+    setState(() {
+      _moreItems.clear();
+      _hasMore = true;
+      _items = next;
+    });
     await next;
+  }
+
+  Future<void> _loadMore(int loadedCount) async {
+    if (_loadingMore || !_hasMore) return;
+    setState(() => _loadingMore = true);
+    try {
+      final repository = contentRepository;
+      if (repository == null) return;
+      final offset = loadedCount + _moreItems.length;
+      final page = switch (widget.kind) {
+        ListKind.businesses => await repository.listBusinesses(
+          search: _search.text,
+          categoryId: _categoryId,
+          offset: offset,
+        ),
+        ListKind.events => await repository.listEvents(
+          search: _search.text,
+          offset: offset,
+        ),
+        ListKind.places => await repository.listPlaces(
+          search: _search.text,
+          offset: offset,
+        ),
+        ListKind.services => await repository.listServices(
+          search: _search.text,
+          offset: offset,
+        ),
+      };
+      if (mounted) {
+        setState(() {
+          _moreItems.addAll(page);
+          _hasMore = page.length == 50;
+        });
+      }
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Caricamento altri risultati non riuscito.'),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _loadingMore = false);
+    }
   }
 
   @override
@@ -124,6 +177,8 @@ class _ListScreenState extends State<ListScreen> {
                         onSelected: (_) {
                           setState(() {
                             _categoryId = null;
+                            _moreItems.clear();
+                            _hasMore = true;
                             _items = _load();
                           });
                         },
@@ -137,6 +192,8 @@ class _ListScreenState extends State<ListScreen> {
                             onSelected: (_) {
                               setState(() {
                                 _categoryId = category['id'].toString();
+                                _moreItems.clear();
+                                _hasMore = true;
                                 _items = _load();
                               });
                             },
@@ -190,6 +247,7 @@ class _ListScreenState extends State<ListScreen> {
                       if (!snapshot.hasData) {
                         return const Center(child: CircularProgressIndicator());
                       }
+                      final rows = [...snapshot.data!, ..._moreItems];
                       if (snapshot.data!.isEmpty) {
                         return const _EmptyState(
                           icon: Icons.search_off,
@@ -202,11 +260,28 @@ class _ListScreenState extends State<ListScreen> {
                         onRefresh: _refresh,
                         child: ListView.separated(
                           padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
-                          itemCount: snapshot.data!.length,
+                          itemCount: rows.length + 1,
                           separatorBuilder: (_, _) => const SizedBox(height: 8),
                           itemBuilder: (context, index) {
-                            final row = snapshot.data![index];
-                            return _ContentTile(kind: widget.kind, row: row);
+                            if (index >= rows.length) {
+                              if (!_hasMore) return const SizedBox(height: 1);
+                              return Center(
+                                child: TextButton(
+                                  onPressed: _loadingMore
+                                      ? null
+                                      : () => _loadMore(snapshot.data!.length),
+                                  child: Text(
+                                    _loadingMore
+                                        ? 'Caricamento…'
+                                        : 'Carica altri risultati',
+                                  ),
+                                ),
+                              );
+                            }
+                            return _ContentTile(
+                              kind: widget.kind,
+                              row: rows[index],
+                            );
                           },
                         ),
                       );

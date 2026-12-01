@@ -46,9 +46,10 @@ export default async function ResourcePage({ params }: ResourcePageProps) {
   ]);
   const { data: rows, error } = await supabase
     .from(definition.table)
-    .select("*")
+    .select([...selectedFields].join(","))
     .order(definition.orderField)
-    .limit(100);
+    .order("id")
+    .range(0, 99);
   if (error) throw error;
   const records = (rows ?? []).map((row) =>
     Object.fromEntries(
@@ -81,15 +82,19 @@ export default async function ResourcePage({ params }: ResourcePageProps) {
 
   let eventCategoriesByEvent: Record<string, string[]> = {};
   let businessHours: Record<string, unknown>[] = [];
+  let businessHoursHasMore = false;
   if (resource === "businesses") {
     const { data: hours, error: hoursError } = await supabase
       .from("business_hours")
       .select("id,business_id,weekday,opens_at,closes_at,is_closed")
       .order("business_id")
       .order("weekday")
-      .limit(500);
+      .order("id")
+      .order("id")
+      .range(0, 499);
     if (hoursError) throw hoursError;
     businessHours = (hours ?? []) as Record<string, unknown>[];
+    businessHoursHasMore = businessHours.length === 500;
   }
 
   if (resource === "events") {
@@ -132,12 +137,13 @@ export default async function ResourcePage({ params }: ResourcePageProps) {
         </div>
       </header>
       <ResourceManager
-        key={resource}
+        key={`${resource}-${records.map((record) => `${record.id}:${record.updated_at ?? ""}`).join(",")}-${JSON.stringify(eventCategoriesByEvent)}-${JSON.stringify(businessHours)}`}
         resource={resource}
         records={records ?? []}
         options={options}
         eventCategoriesByEvent={eventCategoriesByEvent}
         businessHours={businessHours}
+        businessHoursHasMore={businessHoursHasMore}
       />
     </>
   );

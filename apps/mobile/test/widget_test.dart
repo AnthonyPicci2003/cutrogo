@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:cutrogo_mobile/src/app.dart';
+import 'package:cutrogo_mobile/src/screens/auth_screen.dart';
 
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
@@ -50,5 +51,21 @@ void main() {
     await tester.tap(find.text('Annulla'));
     await tester.pumpAndSettle();
     expect(find.text('Vuoi uscire da CutroGo?'), findsNothing);
+  });
+
+  testWidgets('registration selects account type and asks business name', (
+    tester,
+  ) async {
+    await tester.pumpWidget(const MaterialApp(home: AuthScreen()));
+    await tester.tap(find.text('Non hai un account? Registrati'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Tipo di account'), findsOneWidget);
+    await tester.tap(find.byType(DropdownButtonFormField<String>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Attività o associazione').last);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Nome attività o associazione'), findsOneWidget);
   });
 }

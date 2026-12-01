@@ -11,6 +11,13 @@ Public clients can read published catalog entries. Admin/editor access is
 derived from `user_roles`; business owners gain write access only through an
 `active` row in `business_memberships`.
 
+`profiles.account_type` controls which onboarding area the mobile app shows:
+existing profiles default to `personal`, while new signups can select
+`personal` or `business`. A pending membership insert requires a business
+profile. This account type does not grant catalog access: the active membership
+and RLS policies remain mandatory for edits. The admin review RPC records the
+reviewer, timestamp, and required rejection reason.
+
 ## Initial super admin
 
 The first super admin must be assigned by a trusted operator after creating

@@ -190,17 +190,20 @@ export async function deleteResource(
 export async function reviewBusinessRequest(
   membershipIdInput: string,
   approve: boolean,
+  reviewNoteInput: string,
 ): Promise<ActionResult> {
   const membershipId = uuidSchema.safeParse(membershipIdInput);
-  if (!membershipId.success || typeof approve !== "boolean") {
+  const reviewNote = z.string().trim().max(1000).safeParse(reviewNoteInput);
+  if (!membershipId.success || typeof approve !== "boolean" || !reviewNote.success || (!approve && !reviewNote.data)) {
     return { error: "Richiesta non valida." };
   }
 
   try {
     const { supabase } = await requireAdmin();
-    const { error } = await supabase.rpc("review_business_membership", {
+    const { error } = await supabase.rpc("review_business_membership_with_note", {
       target_membership_id: membershipId.data,
       approve,
+      decision_note: reviewNote.data || null,
     });
     if (error) throw error;
     revalidatePath("/requests");

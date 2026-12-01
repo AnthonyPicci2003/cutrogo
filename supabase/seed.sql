@@ -1,6 +1,9 @@
 -- Local-only, deterministic demo data for CutroGo.
 -- Re-running this file upserts the same rows instead of creating duplicates.
 -- These are fictional examples; only Cutro is shown by the MVP interface.
+-- SAFETY: apply only with local `supabase db reset`. Never use
+-- `supabase db push --include-seed` against staging or production: this seed
+-- marks fictional records as published for local UI development.
 
 -- Five municipalities keep the schema ready for the planned multi-municipality
 -- model while the product continues to present Cutro as its sole MVP location.

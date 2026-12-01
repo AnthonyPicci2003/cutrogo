@@ -7,11 +7,22 @@ type BusinessInfo = {
   name: string;
   address: string | null;
   status: string;
+  phone: string | null;
+  email: string | null;
+  website_url: string | null;
+  whatsapp_number: string | null;
+  short_description: string | null;
+  description: string | null;
+  latitude: number | null;
+  longitude: number | null;
+  category: { name: string }[] | { name: string } | null;
 };
 
 type ProfileInfo = {
   id: string;
   display_name: string | null;
+  account_type: string;
+  business_name: string | null;
 };
 
 export default async function RequestsPage() {
@@ -34,11 +45,11 @@ export default async function RequestsPage() {
     businessIds.length
       ? supabase
           .from("businesses")
-          .select("id,name,address,status")
+          .select("id,name,address,status,phone,email,website_url,whatsapp_number,short_description,description,latitude,longitude,category:business_categories(name)")
           .in("id", businessIds)
       : Promise.resolve({ data: [] as BusinessInfo[], error: null }),
     userIds.length
-      ? supabase.from("profiles").select("id,display_name").in("id", userIds)
+      ? supabase.from("profiles").select("id,display_name,account_type,business_name").in("id", userIds)
       : Promise.resolve({ data: [] as ProfileInfo[], error: null }),
   ]);
   if (businessResult.error) throw businessResult.error;

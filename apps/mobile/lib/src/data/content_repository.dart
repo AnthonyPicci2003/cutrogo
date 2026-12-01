@@ -10,6 +10,7 @@ class ContentRepository {
   Future<List<Map<String, dynamic>>> listBusinesses({
     String? search,
     String? categoryId,
+    int offset = 0,
   }) async {
     var query = client
         .from('businesses')
@@ -20,62 +21,65 @@ class ContentRepository {
     if (categoryId != null) {
       query = query.eq('category_id', categoryId);
     }
-    final rows = await query.order('name').limit(50);
-    return _filter(rows, search, const [
+    final filter = _searchFilter(search, [
       'name',
       'short_description',
       'address',
     ]);
+    if (filter != null) query = query.or(filter);
+    return await query.order('name').order('id').range(offset, offset + 49);
   }
 
-  Future<List<Map<String, dynamic>>> listEvents({String? search}) async {
-    final rows = await client
+  Future<List<Map<String, dynamic>>> listEvents({
+    String? search,
+    int offset = 0,
+  }) async {
+    var query = client
         .from('events')
         .select('id,title,slug,summary,venue_name,starts_at,cover_path')
         .eq('status', 'published')
-        .gte('starts_at', DateTime.now().toUtc().toIso8601String())
+        .gte('starts_at', DateTime.now().toUtc().toIso8601String());
+    final filter = _searchFilter(search, ['title', 'summary', 'venue_name']);
+    if (filter != null) query = query.or(filter);
+    return await query
         .order('starts_at')
-        .limit(50);
-    return _filter(rows, search, const ['title', 'summary', 'venue_name']);
+        .order('id')
+        .range(offset, offset + 49);
   }
 
-  Future<List<Map<String, dynamic>>> listPlaces({String? search}) async {
-    final rows = await client
+  Future<List<Map<String, dynamic>>> listPlaces({
+    String? search,
+    int offset = 0,
+  }) async {
+    var query = client
         .from('places')
         .select('id,name,slug,description,address,cover_path')
-        .eq('status', 'published')
-        .order('name')
-        .limit(50);
-    return _filter(rows, search, const ['name', 'description', 'address']);
+        .eq('status', 'published');
+    final filter = _searchFilter(search, ['name', 'description', 'address']);
+    if (filter != null) query = query.or(filter);
+    return await query.order('name').order('id').range(offset, offset + 49);
   }
 
-  Future<List<Map<String, dynamic>>> listServices({String? search}) async {
-    final rows = await client
+  Future<List<Map<String, dynamic>>> listServices({
+    String? search,
+    int offset = 0,
+  }) async {
+    var query = client
         .from('useful_services')
         .select(
           'id,title,category,description,phone,website_url,address,image_path,source_url,verified_at',
         )
-        .eq('status', 'published')
-        .order('category')
-        .limit(50);
-    return _filter(rows, search, const ['title', 'category', 'description']);
+        .eq('status', 'published');
+    final filter = _searchFilter(search, ['title', 'category', 'description']);
+    if (filter != null) query = query.or(filter);
+    return await query.order('category').order('id').range(offset, offset + 49);
   }
 
-  static List<Map<String, dynamic>> _filter(
-    List<Map<String, dynamic>> rows,
-    String? search,
-    List<String> fields,
-  ) {
-    final term = search?.trim().toLowerCase() ?? '';
-    if (term.isEmpty) return rows;
-    return rows
-        .where(
-          (row) => fields.any(
-            (field) =>
-                (row[field]?.toString().toLowerCase() ?? '').contains(term),
-          ),
-        )
-        .toList();
+  static String? _searchFilter(String? search, List<String> fields) {
+    final term = (search ?? '').replaceAll(RegExp(r'[(),.%_*"\\]'), ' ').trim();
+    if (term.isEmpty) return null;
+    final pattern = '%$term%';
+    return fields.map((field) => '$field.ilike.$pattern').join(',');
   }
 }
 

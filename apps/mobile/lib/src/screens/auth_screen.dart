@@ -13,14 +13,17 @@ class AuthScreen extends StatefulWidget {
 class _AuthScreenState extends State<AuthScreen> {
   final _formKey = GlobalKey<FormState>();
   final _name = TextEditingController();
+  final _businessName = TextEditingController();
   final _email = TextEditingController();
   final _password = TextEditingController();
   bool _isRegister = false;
+  String _accountType = 'personal';
   bool _busy = false;
 
   @override
   void dispose() {
     _name.dispose();
+    _businessName.dispose();
     _email.dispose();
     _password.dispose();
     super.dispose();
@@ -39,7 +42,13 @@ class _AuthScreenState extends State<AuthScreen> {
         final response = await client.auth.signUp(
           email: _email.text.trim(),
           password: _password.text,
-          data: {'display_name': _name.text.trim()},
+          data: {
+            'display_name': _name.text.trim(),
+            'account_type': _accountType,
+            'business_name': _accountType == 'business'
+                ? _businessName.text.trim()
+                : null,
+          },
           emailRedirectTo: 'it.cutrogo.mobile://login-callback/',
         );
         if (response.session == null) {
@@ -58,6 +67,35 @@ class _AuthScreenState extends State<AuthScreen> {
       }
     } catch (error) {
       _showMessage('Autenticazione non riuscita: $error');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _resetPassword() async {
+    final email = _email.text.trim();
+    if (!email.contains('@')) {
+      _showMessage('Inserisci prima l’indirizzo email del tuo account.');
+      return;
+    }
+    final client = supabaseOrNull;
+    if (client == null) {
+      _showMessage('Configura Supabase prima di recuperare la password.');
+      return;
+    }
+    setState(() => _busy = true);
+    try {
+      await client.auth.resetPasswordForEmail(
+        email,
+        redirectTo: 'it.cutrogo.mobile://login-callback/',
+      );
+      _showMessage(
+        'Se l’indirizzo è registrato, riceverai le istruzioni via email.',
+      );
+    } catch (_) {
+      _showMessage(
+        'Impossibile inviare il recupero password. Riprova più tardi.',
+      );
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -112,14 +150,53 @@ class _AuthScreenState extends State<AuthScreen> {
                   ),
                   const SizedBox(height: 22),
                   if (_isRegister) ...[
+                    const Text(
+                      'Entrambi gli account includono tutte le funzioni dell’app. L’account attività aggiunge lo spazio per richiedere e gestire le proprie schede.',
+                      textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: 12),
+                    DropdownButtonFormField<String>(
+                      initialValue: _accountType,
+                      decoration: const InputDecoration(
+                        labelText: 'Tipo di account',
+                      ),
+                      items: const [
+                        DropdownMenuItem(
+                          value: 'personal',
+                          child: Text('Personale'),
+                        ),
+                        DropdownMenuItem(
+                          value: 'business',
+                          child: Text('Attività o associazione'),
+                        ),
+                      ],
+                      onChanged: (value) =>
+                          setState(() => _accountType = value ?? 'personal'),
+                    ),
                     TextFormField(
                       controller: _name,
-                      decoration: const InputDecoration(labelText: 'Nome'),
+                      decoration: const InputDecoration(
+                        labelText: 'Il tuo nome',
+                      ),
                       validator: (value) =>
                           value == null || value.trim().isEmpty
                           ? 'Inserisci il tuo nome.'
                           : null,
                     ),
+                    if (_accountType == 'business') ...[
+                      const SizedBox(height: 12),
+                      TextFormField(
+                        controller: _businessName,
+                        decoration: const InputDecoration(
+                          labelText: 'Nome attività o associazione',
+                        ),
+                        validator: (value) =>
+                            _accountType == 'business' &&
+                                (value == null || value.trim().isEmpty)
+                            ? 'Inserisci il nome dell’attività o associazione.'
+                            : null,
+                      ),
+                    ],
                     const SizedBox(height: 12),
                   ],
                   TextFormField(
@@ -154,6 +231,11 @@ class _AuthScreenState extends State<AuthScreen> {
                           )
                         : Text(_isRegister ? 'Registrati' : 'Accedi'),
                   ),
+                  if (!_isRegister)
+                    TextButton(
+                      onPressed: _busy ? null : _resetPassword,
+                      child: const Text('Password dimenticata?'),
+                    ),
                   TextButton(
                     onPressed: _busy
                         ? null

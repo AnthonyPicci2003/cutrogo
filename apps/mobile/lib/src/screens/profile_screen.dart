@@ -16,17 +16,54 @@ class ProfileScreen extends StatefulWidget {
 
 class _ProfileScreenState extends State<ProfileScreen> {
   StreamSubscription<dynamic>? _authSubscription;
-  bool _savingPreferences = false;
   bool _isAdmin = false;
+  bool _isBusinessAccount = false;
+  bool _accountTypeLoaded = false;
 
   @override
   void initState() {
     super.initState();
     unawaited(_loadAdminRole());
+    unawaited(_loadAccountType());
     _authSubscription = supabaseOrNull?.auth.onAuthStateChange.listen((_) {
       if (mounted) setState(() {});
       unawaited(_loadAdminRole());
+      unawaited(_loadAccountType());
     });
+  }
+
+  Future<void> _loadAccountType() async {
+    final client = supabaseOrNull;
+    final user = client?.auth.currentUser;
+    if (client == null || user == null) {
+      if (mounted) {
+        setState(() {
+          _isBusinessAccount = false;
+          _accountTypeLoaded = true;
+        });
+      }
+      return;
+    }
+    try {
+      final row = await client
+          .from('profiles')
+          .select('account_type')
+          .eq('id', user.id)
+          .maybeSingle();
+      if (mounted) {
+        setState(() {
+          _isBusinessAccount = row?['account_type'] == 'business';
+          _accountTypeLoaded = true;
+        });
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _isBusinessAccount = false;
+          _accountTypeLoaded = true;
+        });
+      }
+    }
   }
 
   @override
@@ -130,56 +167,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
     }
   }
 
-  Future<void> _setNotifications(bool enabled) async {
-    final client = supabaseOrNull;
-    if (client == null || _savingPreferences) return;
-    setState(() => _savingPreferences = true);
-    try {
-      await client.auth.updateUser(
-        UserAttributes(data: {'notifications_enabled': enabled}),
-      );
-      if (mounted) _showMessage('Preferenza notifiche salvata.');
-    } catch (error) {
-      _showMessage('Impossibile salvare la preferenza: $error');
-    } finally {
-      if (mounted) setState(() => _savingPreferences = false);
-    }
-  }
-
-  Future<void> _showPreferences(User? user) async {
-    if (user == null) {
-      context.push('/auth');
-      return;
-    }
-    final enabled = user.userMetadata?['notifications_enabled'] == true;
-    await showDialog<void>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Preferenze notifiche'),
-        content: SwitchListTile(
-          contentPadding: EdgeInsets.zero,
-          value: enabled,
-          title: const Text('Aggiornamenti CutroGo'),
-          subtitle: const Text(
-            'Salva la preferenza per le comunicazioni future.',
-          ),
-          onChanged: _savingPreferences
-              ? null
-              : (value) {
-                  Navigator.pop(context);
-                  _setNotifications(value);
-                },
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Chiudi'),
-          ),
-        ],
-      ),
-    );
-  }
-
   Future<void> _deleteAccount() async {
     final confirmed = await showDialog<bool>(
       context: context,
@@ -244,18 +231,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final avatarUrl = metadata['avatar_url']?.toString();
 
     return Scaffold(
-      appBar: AppBar(
-        centerTitle: true,
-        title: const Text('Il mio profilo'),
-        actions: [
-          IconButton(
-            tooltip: 'Preferenze notifiche',
-            onPressed: () => _showPreferences(user),
-            icon: const Icon(Icons.settings_outlined),
-          ),
-          const SizedBox(width: 4),
-        ],
-      ),
+      appBar: AppBar(centerTitle: true, title: const Text('Il mio profilo')),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(20, 24, 20, 32),
         children: [
@@ -332,10 +308,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
               child: const Text('Modifica profilo'),
             ),
             const SizedBox(height: 10),
-            OutlinedButton(
-              onPressed: () => context.push('/business-dashboard'),
-              child: const Text('Le mie attività'),
-            ),
+            if (_accountTypeLoaded && _isBusinessAccount)
+              OutlinedButton(
+                onPressed: () => context.push('/business-dashboard'),
+                child: const Text('Le mie attività'),
+              ),
             if (_isAdmin) ...[
               const SizedBox(height: 10),
               OutlinedButton(
@@ -347,11 +324,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
             OutlinedButton(
               onPressed: () => context.push('/favorites'),
               child: const Text('I miei preferiti'),
-            ),
-            const SizedBox(height: 10),
-            OutlinedButton(
-              onPressed: () => _showPreferences(user),
-              child: const Text('Preferenze notifiche'),
             ),
             const SizedBox(height: 24),
             TextButton(

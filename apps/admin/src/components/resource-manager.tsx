@@ -22,6 +22,7 @@ type ResourceManagerProps = {
   options: Record<string, ResourceOption[]>;
   eventCategoriesByEvent: Record<string, string[]>;
   businessHours?: ResourceRecord[];
+  businessHoursHasMore?: boolean;
 };
 
 const uploadBuckets: Partial<Record<ResourceName, string>> = {
@@ -73,6 +74,7 @@ export function ResourceManager({
   options,
   eventCategoriesByEvent,
   businessHours = [],
+  businessHoursHasMore = false,
 }: ResourceManagerProps) {
   const [showBusinessHours, setShowBusinessHours] = useState(false);
   const isBusinessManager = resource === "businesses";
@@ -87,6 +89,13 @@ export function ResourceManager({
   const [message, setMessage] = useState("");
   const [messageIsError, setMessageIsError] = useState(false);
   const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState("all");
+  const [loadedRecords, setLoadedRecords] = useState(records);
+  const [loadedBusinessHours, setLoadedBusinessHours] = useState(businessHours);
+  const [loadedEventCategories, setLoadedEventCategories] = useState(eventCategoriesByEvent);
+  const [hasMoreRecords, setHasMoreRecords] = useState(records.length === 100);
+  const [hasMoreBusinessHours, setHasMoreBusinessHours] = useState(businessHoursHasMore);
+  const [loadingMoreRecords, setLoadingMoreRecords] = useState(false);
   const [eventFilter, setEventFilter] = useState("all");
   const [currentTime, setCurrentTime] = useState(0);
 
@@ -106,7 +115,7 @@ export function ResourceManager({
     managedResource === "businesses" ||
     managedResource === "business-hours" ||
     isEventList;
-  const currentRecords = isBusinessHours ? businessHours : records;
+  const currentRecords = isBusinessHours ? loadedBusinessHours : loadedRecords;
   const businessNames = new Map(
     (options.businesses ?? []).map((business) => [
       business.value,
@@ -118,11 +127,12 @@ export function ResourceManager({
     const status = String(record.status ?? "");
     const startsAt = new Date(String(record.starts_at ?? "")).getTime();
     const isPast = Number.isFinite(startsAt) && startsAt < now;
-    const matchesFilter =
+    const matchesEventFilter =
       eventFilter === "all" ||
       (eventFilter === "draft" && status === "draft") ||
       (eventFilter === "published" && status === "published") ||
       (eventFilter === "past" && isPast);
+    const matchesStatusFilter = statusFilter === "all" || status === statusFilter;
     const query = search.trim().toLocaleLowerCase("it-IT");
     const searchableText = isEventList
       ? [record.title, record.venue_name, record.address, record.summary]
@@ -142,7 +152,8 @@ export function ResourceManager({
           .join(" ");
 
     return (
-      matchesFilter &&
+      matchesEventFilter &&
+      matchesStatusFilter &&
       (!query || searchableText.toLocaleLowerCase("it-IT").includes(query))
     );
   });
@@ -188,6 +199,66 @@ export function ResourceManager({
     setEventFilter("all");
   }
 
+  async function loadMoreRecords() {
+    const hasMore = isBusinessHours ? hasMoreBusinessHours : hasMoreRecords;
+    if (loadingMoreRecords || !hasMore || !definition) return;
+    const client = createSupabaseBrowserClient();
+    if (!client) {
+      setMessage("Sessione Supabase non disponibile. Accedi di nuovo e riprova.");
+      setMessageIsError(true);
+      return;
+    }
+    setLoadingMoreRecords(true);
+    try {
+      const offset = isBusinessHours ? loadedBusinessHours.length : loadedRecords.length;
+      const query = isBusinessHours
+        ? client
+            .from("business_hours")
+            .select("id,business_id,weekday,opens_at,closes_at,is_closed")
+            .order("business_id")
+            .order("weekday")
+            .order("id")
+            .range(offset, offset + 499)
+        : client
+            .from(definition.table)
+            .select([...new Set(["id", ...definition.fields.map((field) => field.name), "updated_at"])].join(","))
+            .order(definition.orderField)
+            .order("id")
+            .range(offset, offset + 99);
+      const { data, error } = await query;
+      if (error) throw error;
+      const page = (data ?? []) as unknown as ResourceRecord[];
+      if (isBusinessHours) {
+        setLoadedBusinessHours((current) => [...current, ...page]);
+        setHasMoreBusinessHours(page.length === 500);
+      } else {
+        setLoadedRecords((current) => [...current, ...page]);
+        setHasMoreRecords(page.length === 100);
+      }
+      if (managedResource === "events" && page.length) {
+        const { data: links, error: linksError } = await client
+          .from("event_category_links")
+          .select("event_id,category_id")
+          .in("event_id", page.map((record) => String(record.id)));
+        if (linksError) throw linksError;
+        setLoadedEventCategories((current) => {
+          const next = { ...current };
+          for (const link of links ?? []) {
+            const eventId = String(link.event_id);
+            next[eventId] = [...(next[eventId] ?? []), String(link.category_id)];
+          }
+          return next;
+        });
+      }
+    } catch (error) {
+      setMessage("Caricamento dei record successivi non riuscito.");
+      setMessageIsError(true);
+      console.error("CutroGo admin pagination failed", error);
+    } finally {
+      setLoadingMoreRecords(false);
+    }
+  }
+
   function startCreate() {
     setEditing(null);
     setValues(
@@ -221,13 +292,18 @@ export function ResourceManager({
     );
     setMessage("");
     setMessageIsError(false);
-    setEventCategoryIds(
-      eventCategoriesByEvent[String(record.id)] ?? [],
-    );
+    setEventCategoryIds(loadedEventCategories[String(record.id)] ?? []);
   }
 
   function handleSave(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (
+      values.status === "archived" &&
+      editing?.status !== "archived" &&
+      !window.confirm("Archiviare questo contenuto? Non sarà più visibile nell’app pubblica.")
+    ) {
+      return;
+    }
     if (
       isBusinessHours &&
       values.is_closed !== "true" &&
@@ -261,7 +337,11 @@ export function ResourceManager({
   }
 
   function handleDelete(record: ResourceRecord) {
-    if (!record.id || !window.confirm("Eliminare definitivamente questo record?")) {
+    const recordName = String(record.name ?? record.title ?? "questo record");
+    if (
+      !record.id ||
+      !window.confirm(`Eliminare definitivamente “${recordName}”? I collegamenti dipendenti possono essere rimossi.`)
+    ) {
       return;
     }
     startTransition(() => {
@@ -441,7 +521,7 @@ export function ResourceManager({
             <div className="muted tiny">
               {isBusinessHours
                 ? "Orari collegati alle attività"
-                : "Massimo 100 voci mostrate"}
+                : `${currentRecords.length} voci caricate`}
             </div>
           </div>
           <button className="button button-secondary" onClick={startCreate} type="button">
@@ -455,8 +535,7 @@ export function ResourceManager({
                   : "record"}
           </button>
         </div>
-        {(isEventList || isBusinessHours) && (
-          <div className="resource-list-tools">
+        <div className="resource-list-tools">
             {isEventList && (
               <div className="event-filters" aria-label="Filtra gli eventi" role="group">
               {[
@@ -481,11 +560,30 @@ export function ResourceManager({
               ))}
               </div>
             )}
+            {!isBusinessHours && fields.some((field) => field.name === "status") && (
+              <label className="resource-status-filter">
+                <span>Stato</span>
+                <select
+                  onChange={(event) => setStatusFilter(event.currentTarget.value)}
+                  value={statusFilter}
+                >
+                  <option value="all">Tutti</option>
+                  <option value="draft">Bozze</option>
+                  {managedResource === "businesses" || managedResource === "events" ? (
+                    <option value="pending">In revisione</option>
+                  ) : null}
+                  <option value="published">Pubblicati</option>
+                  {managedResource === "businesses" ? <option value="suspended">Sospesi</option> : null}
+                  {managedResource === "events" ? <option value="cancelled">Annullati</option> : null}
+                  <option value="archived">Archiviati</option>
+                </select>
+              </label>
+            )}
             <label className="resource-search">
               <span className="visually-hidden">
                 {isBusinessHours
                   ? "Cerca per attività o giorno"
-                  : "Cerca per titolo o luogo"}
+                  : "Cerca nel catalogo"}
               </span>
               <svg aria-hidden="true" viewBox="0 0 24 24">
                 <circle cx="10.8" cy="10.8" r="6.8" />
@@ -496,14 +594,13 @@ export function ResourceManager({
                 placeholder={
                   isBusinessHours
                     ? "Cerca attività o giorno"
-                    : "Cerca per titolo o luogo"
+                    : "Cerca nel catalogo"
                 }
                 type="search"
                 value={search}
               />
             </label>
-          </div>
-        )}
+        </div>
         {currentRecords.length === 0 ? (
           <div className="empty-state">
             {isBusinessHours
@@ -646,6 +743,18 @@ export function ResourceManager({
                 })}
               </tbody>
             </table>
+          </div>
+        )}
+        {(isBusinessHours ? hasMoreBusinessHours : hasMoreRecords) && (
+          <div className="resource-load-more">
+            <button
+              className="button button-secondary"
+              disabled={loadingMoreRecords || pending}
+              onClick={() => void loadMoreRecords()}
+              type="button"
+            >
+              {loadingMoreRecords ? "Caricamento…" : isBusinessHours ? "Carica altri orari" : "Carica altri record"}
+            </button>
           </div>
         )}
       </section>

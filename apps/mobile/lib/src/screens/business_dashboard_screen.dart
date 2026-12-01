@@ -20,11 +20,40 @@ class BusinessDashboardScreen extends StatefulWidget {
 class _BusinessDashboardScreenState extends State<BusinessDashboardScreen> {
   late Future<List<Map<String, dynamic>>> _businesses;
   bool _busy = false;
+  bool _accountChecked = false;
+  bool _isBusinessAccount = false;
 
   @override
   void initState() {
     super.initState();
     _businesses = _loadBusinesses();
+    _checkAccountType();
+  }
+
+  Future<void> _checkAccountType() async {
+    final client = supabaseOrNull;
+    final user = client?.auth.currentUser;
+    if (client == null || user == null) {
+      if (mounted) {
+        setState(() => _accountChecked = true);
+      }
+      return;
+    }
+    try {
+      final profile = await client
+          .from('profiles')
+          .select('account_type')
+          .eq('id', user.id)
+          .maybeSingle();
+      if (mounted) {
+        setState(() {
+          _isBusinessAccount = profile?['account_type'] == 'business';
+          _accountChecked = true;
+        });
+      }
+    } catch (_) {
+      if (mounted) setState(() => _accountChecked = true);
+    }
   }
 
   Future<List<Map<String, dynamic>>> _loadBusinesses() async {
@@ -34,18 +63,23 @@ class _BusinessDashboardScreenState extends State<BusinessDashboardScreen> {
     final rows = await client
         .from('business_memberships')
         .select(
-          'status,business:businesses(id,name,status,address,latitude,longitude,phone,description,logo_path)',
+          'status,review_note,business:businesses(id,name,status,address,latitude,longitude,phone,email,website_url,whatsapp_number,description,logo_path)',
         )
         .eq('user_id', user.id)
         .order('created_at', ascending: false);
     return rows.map((row) {
       final business = row['business'];
       if (business is Map<String, dynamic>) {
-        return {...business, 'membership_status': row['status']};
+        return {
+          ...business,
+          'membership_status': row['status'],
+          'review_note': row['review_note'],
+        };
       }
       return <String, dynamic>{
         'name': 'Attività non più disponibile',
         'membership_status': row['status'],
+        'review_note': row['review_note'],
       };
     }).toList();
   }
@@ -174,6 +208,22 @@ class _BusinessDashboardScreenState extends State<BusinessDashboardScreen> {
         ),
       );
     }
+    if (!_accountChecked) {
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    }
+    if (!_isBusinessAccount) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('Area attività')),
+        body: Center(
+          child: Padding(
+            padding: EdgeInsets.all(24),
+            child: Text(
+              'Questa sezione è riservata agli account attività o associazione.',
+            ),
+          ),
+        ),
+      );
+    }
     return Scaffold(
       appBar: AppBar(
         title: const Text('Area attività'),
@@ -248,6 +298,9 @@ class _BusinessCard extends StatelessWidget {
 
   String get _status => business['membership_status'] == 'pending'
       ? 'In revisione'
+      : business['membership_status'] == 'revoked' &&
+            business['review_note'] != null
+      ? 'Rifiutata'
       : switch (business['status']) {
           'pending' => 'In revisione',
           'published' => 'Pubblicata',
@@ -278,7 +331,7 @@ class _BusinessCard extends StatelessWidget {
         ),
         title: Text(business['name'].toString()),
         subtitle: Text(
-          '$_status${business['address'] == null ? '' : ' · ${business['address']}'}',
+          '$_status${business['address'] == null ? '' : ' · ${business['address']}'}${business['review_note'] == null ? '' : '\nMotivo: ${business['review_note']}'}',
         ),
         isThreeLine: true,
         trailing: canEdit
@@ -309,6 +362,13 @@ class _BusinessCard extends StatelessWidget {
     double? latitude = (business['latitude'] as num?)?.toDouble();
     double? longitude = (business['longitude'] as num?)?.toDouble();
     final phone = TextEditingController(text: business['phone']?.toString());
+    final email = TextEditingController(text: business['email']?.toString());
+    final website = TextEditingController(
+      text: business['website_url']?.toString(),
+    );
+    final whatsapp = TextEditingController(
+      text: business['whatsapp_number']?.toString(),
+    );
     final result = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
@@ -344,6 +404,24 @@ class _BusinessCard extends StatelessWidget {
                 decoration: const InputDecoration(labelText: 'Telefono'),
                 keyboardType: TextInputType.phone,
               ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: email,
+                decoration: const InputDecoration(labelText: 'Email'),
+                keyboardType: TextInputType.emailAddress,
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: website,
+                decoration: const InputDecoration(labelText: 'Sito web'),
+                keyboardType: TextInputType.url,
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: whatsapp,
+                decoration: const InputDecoration(labelText: 'WhatsApp'),
+                keyboardType: TextInputType.phone,
+              ),
             ],
           ),
         ),
@@ -370,6 +448,13 @@ class _BusinessCard extends StatelessWidget {
               'latitude': latitude,
               'longitude': longitude,
               'phone': phone.text.trim(),
+              'email': email.text.trim().isEmpty ? null : email.text.trim(),
+              'website_url': website.text.trim().isEmpty
+                  ? null
+                  : website.text.trim(),
+              'whatsapp_number': whatsapp.text.trim().isEmpty
+                  ? null
+                  : whatsapp.text.trim(),
             })
             .eq('id', business['id']);
         onMessage('Scheda aggiornata.');
@@ -381,6 +466,9 @@ class _BusinessCard extends StatelessWidget {
     name.dispose();
     description.dispose();
     phone.dispose();
+    email.dispose();
+    website.dispose();
+    whatsapp.dispose();
   }
 
   Future<void> _uploadImage(File image) async {

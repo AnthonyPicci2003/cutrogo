@@ -1,6 +1,6 @@
 begin;
 
-select plan(24);
+select plan(26);
 
 select is(
   (
@@ -67,6 +67,12 @@ select is(has_function_privilege(
 select is(has_function_privilege(
   'authenticated', 'public.review_business_membership(uuid,boolean)', 'execute'
 ), true, 'signed-in admins can call the role-checked membership review');
+select is(has_function_privilege(
+  'anon', 'public.review_business_membership_with_note(uuid,boolean,text)', 'execute'
+), false, 'anonymous clients cannot review membership requests with notes');
+select is(has_function_privilege(
+  'authenticated', 'public.review_business_membership_with_note(uuid,boolean,text)', 'execute'
+), true, 'authenticated clients can call the checked membership review with notes');
 select is(has_function_privilege('anon', 'public.has_admin_role()', 'execute'), true,
   'RLS can call the safe anonymous admin-role predicate');
 select is(has_function_privilege(

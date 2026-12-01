@@ -5,10 +5,10 @@ import { connection } from "next/server";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 const collections = [
-  { title: "Attività", table: "businesses", href: "/businesses" },
-  { title: "Eventi", table: "events", href: "/events" },
-  { title: "Luoghi", table: "places", href: "/places" },
-  { title: "Servizi utili", table: "useful_services", href: "/services" },
+  { title: "Attività", table: "businesses", href: "/businesses", hasPending: true },
+  { title: "Eventi", table: "events", href: "/events", hasPending: true },
+  { title: "Luoghi", table: "places", href: "/places", hasPending: false },
+  { title: "Servizi utili", table: "useful_services", href: "/services", hasPending: false },
 ] as const;
 
 export default function DashboardPage() {
@@ -59,14 +59,19 @@ async function DashboardStats() {
   if (!supabase) {
     return <section className="panel empty-state">Collega Supabase per caricare la panoramica.</section>;
   }
-  const [counts, requests] = await Promise.all([
+  const [stats, requests] = await Promise.all([
     Promise.all(
-      collections.map(async ({ table }) => {
-        const { count, error } = await supabase
-          .from(table)
-          .select("id", { count: "exact", head: true });
-        if (error) throw error;
-        return count ?? 0;
+      collections.map(async ({ table, hasPending }) => {
+        const statuses = ["published", "draft", "archived", ...(hasPending ? ["pending"] : [])];
+        const counts = await Promise.all(statuses.map(async (status) => {
+          const { count, error } = await supabase
+            .from(table)
+            .select("id", { count: "exact", head: true })
+            .eq("status", status);
+          if (error) throw error;
+          return [status, count ?? 0] as const;
+        }));
+        return Object.fromEntries(counts) as Record<string, number>;
       }),
     ),
     supabase
@@ -81,8 +86,12 @@ async function DashboardStats() {
       {collections.map((item, index) => (
         <Link className="stat-card panel" href={item.href} key={item.table}>
           <span className="stat-label">{item.title}</span>
-          <strong>{counts[index]}</strong>
+          <strong>{Object.values(stats[index]).reduce((sum, count) => sum + count, 0)}</strong>
           <span className="muted tiny">record nel catalogo</span>
+          <span className="muted tiny">
+            {stats[index].published ?? 0} pubblicati · {stats[index].draft ?? 0} bozze · {stats[index].archived ?? 0} archiviati
+            {item.hasPending ? ` · ${stats[index].pending ?? 0} in revisione` : ""}
+          </span>
         </Link>
       ))}
       <Link className="stat-card stat-highlight" href="/requests">

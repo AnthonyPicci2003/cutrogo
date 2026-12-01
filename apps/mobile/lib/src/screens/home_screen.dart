@@ -51,7 +51,7 @@ class HomeScreen extends StatelessWidget {
             ).textTheme.titleMedium?.copyWith(color: colors.primary),
           ),
           const SizedBox(height: 4),
-          Text('Cutrofiano', style: Theme.of(context).textTheme.displayMedium),
+          Text('Cutro', style: Theme.of(context).textTheme.displayMedium),
           const SizedBox(height: 8),
           Text(
             'Eventi, attività e luoghi da vivere ogni giorno.',
@@ -131,6 +131,11 @@ class HomeScreen extends StatelessWidget {
                 label: 'Luoghi',
                 route: '/discover',
                 category: BadgeCategory.discover,
+              ),
+              _QuickLink(
+                icon: Icons.support_agent_outlined,
+                label: 'Servizi utili',
+                route: '/services',
               ),
             ],
           ),
