@@ -35,6 +35,7 @@ type ResourceDefinition = {
   title: string;
   table: string;
   orderField: string;
+  hasUpdatedAt?: boolean;
   fields: readonly ResourceField[];
 };
 
@@ -65,6 +66,7 @@ export const resourceDefinitions: Record<ResourceName, ResourceDefinition> = {
     title: "Attività",
     table: "businesses",
     orderField: "name",
+    hasUpdatedAt: true,
     fields: [
       { name: "name", label: "Nome", kind: "text", required: true },
       { name: "slug", label: "Slug", kind: "text", hidden: true },
@@ -116,6 +118,7 @@ export const resourceDefinitions: Record<ResourceName, ResourceDefinition> = {
     title: "Eventi",
     table: "events",
     orderField: "starts_at",
+    hasUpdatedAt: true,
     fields: [
       { name: "title", label: "Titolo", kind: "text", required: true },
       { name: "slug", label: "Slug", kind: "text", hidden: true },
@@ -162,6 +165,7 @@ export const resourceDefinitions: Record<ResourceName, ResourceDefinition> = {
     title: "Luoghi",
     table: "places",
     orderField: "name",
+    hasUpdatedAt: true,
     fields: [
       { name: "name", label: "Nome", kind: "text", required: true },
       { name: "slug", label: "Slug", kind: "text", hidden: true },
@@ -191,6 +195,7 @@ export const resourceDefinitions: Record<ResourceName, ResourceDefinition> = {
     title: "Servizi utili",
     table: "useful_services",
     orderField: "title",
+    hasUpdatedAt: true,
     fields: [
       { name: "title", label: "Titolo", kind: "text", required: true },
       {

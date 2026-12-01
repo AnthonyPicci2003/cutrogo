@@ -3,6 +3,8 @@ import { MembershipReview } from "@/components/membership-review";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { connection } from "next/server";
 
+export const instant = false;
+
 type BusinessInfo = {
   id: string;
   name: string;

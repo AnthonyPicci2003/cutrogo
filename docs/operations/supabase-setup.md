@@ -41,6 +41,18 @@ NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54321
 NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=your-local-publishable-or-anon-key
 ```
 
+The admin account-review page requires all migrations to be applied, including
+`20261201000002_account_type_change_requests.sql`. To preview fictional
+account-change requests locally, run the optional
+`supabase/seed.local-demo.sql` against the local database only, for example:
+
+```powershell
+psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -f supabase/seed.local-demo.sql
+```
+
+This fixture creates two pending requests for demo-only users so an admin can
+approve or reject them. Never run it against staging or production.
+
 Run the Flutter app with the same public values. Android emulators use
 `10.0.2.2` to reach the host computer; desktop, web, and iOS simulators can use
 `127.0.0.1`:

@@ -42,7 +42,7 @@ export default async function ResourcePage({ params }: ResourcePageProps) {
   const selectedFields = new Set([
     "id",
     ...definition.fields.map((field) => field.name),
-    ...(definition.table === "business_hours" ? [] : ["updated_at"]),
+    ...(definition.hasUpdatedAt ? ["updated_at"] : []),
   ]);
   const { data: rows, error } = await supabase
     .from(definition.table)

@@ -3,6 +3,8 @@ import { AccountTypeRequestReview } from "@/components/account-type-request-revi
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { connection } from "next/server";
 
+export const instant = false;
+
 type AccountRequest = {
   id: string;
   user_id: string;

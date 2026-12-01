@@ -28,7 +28,9 @@ values
   ('11000000-0000-4000-8000-000000000002', 'demo.admin@cutrogo.local', '{"display_name":"Demo Admin"}'::jsonb),
   ('11000000-0000-4000-8000-000000000003', 'demo.editor1@cutrogo.local', '{"display_name":"Demo Editor Uno"}'::jsonb),
   ('11000000-0000-4000-8000-000000000004', 'demo.editor2@cutrogo.local', '{"display_name":"Demo Editor Due"}'::jsonb),
-  ('11000000-0000-4000-8000-000000000005', 'demo.editor3@cutrogo.local', '{"display_name":"Demo Editor Tre"}'::jsonb)
+  ('11000000-0000-4000-8000-000000000005', 'demo.editor3@cutrogo.local', '{"display_name":"Demo Editor Tre"}'::jsonb),
+  ('11000000-0000-4000-8000-000000000006', 'demo.requester1@cutrogo.local', '{"display_name":"Demo Richiedente Uno"}'::jsonb),
+  ('11000000-0000-4000-8000-000000000007', 'demo.requester2@cutrogo.local', '{"display_name":"Demo Richiedente Due"}'::jsonb)
 on conflict (id) do update set
   email = excluded.email,
   raw_user_meta_data = excluded.raw_user_meta_data;
@@ -39,8 +41,19 @@ values
   ('11000000-0000-4000-8000-000000000002', 'Demo Admin'),
   ('11000000-0000-4000-8000-000000000003', 'Demo Editor Uno'),
   ('11000000-0000-4000-8000-000000000004', 'Demo Editor Due'),
-  ('11000000-0000-4000-8000-000000000005', 'Demo Editor Tre')
+  ('11000000-0000-4000-8000-000000000005', 'Demo Editor Tre'),
+  ('11000000-0000-4000-8000-000000000006', 'Demo Richiedente Uno'),
+  ('11000000-0000-4000-8000-000000000007', 'Demo Richiedente Due')
 on conflict (id) do update set display_name = excluded.display_name;
+
+-- Keep prior admin decisions when this optional fixture is re-run.
+insert into public.account_type_change_requests (
+  id, user_id, business_name, status, created_at
+)
+values
+  ('61000000-0000-4000-8000-000000000001', '11000000-0000-4000-8000-000000000006', 'Associazione Demo Cutro', 'pending', now() - interval '2 days'),
+  ('61000000-0000-4000-8000-000000000002', '11000000-0000-4000-8000-000000000007', 'Bottega Demo del Borgo', 'pending', now() - interval '1 day')
+on conflict (id) do nothing;
 
 insert into public.user_roles (user_id, role)
 values
