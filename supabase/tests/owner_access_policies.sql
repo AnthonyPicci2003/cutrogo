@@ -84,26 +84,30 @@ select is((select count(*)::integer from public.favorite_businesses), 0,
   'a user cannot read another users favorites');
 select is((select count(*)::integer from public.user_roles), 0,
   'ordinary users cannot read global role assignments');
+select set_config(
+  'cutrogo.test_atomic_business_id',
+  public.submit_business_request(
+    'Atomic Request', 'rls-atomic-request', null, null, null, null, null, null
+  )::text,
+  true
+);
 select results_eq(
-  $$with requested as (
-      select public.submit_business_request(
-        'Atomic Request', 'rls-atomic-request', null, null, null, null, null, null
-      ) as id
-    )
-    select b.status::text from requested r
-    join public.businesses b on b.id = r.id$$,
+  $$select status::text from public.businesses
+    where id = current_setting('cutrogo.test_atomic_business_id')::uuid$$,
   array['pending'::text],
   'business submission creates a pending business'
 );
+select set_config(
+  'cutrogo.test_atomic_membership_business_id',
+  public.submit_business_request(
+    'Atomic Membership', 'rls-atomic-membership', null, null, null, null, null, null
+  )::text,
+  true
+);
 select results_eq(
-  $$with requested as (
-      select public.submit_business_request(
-        'Atomic Membership', 'rls-atomic-membership', null, null, null, null, null, null
-      ) as id
-    )
-    select m.status::text from requested r
-    join public.business_memberships m on m.business_id = r.id
-    where m.user_id = 'f1000000-0000-4000-8000-000000000001'$$,
+  $$select status::text from public.business_memberships
+    where business_id = current_setting('cutrogo.test_atomic_membership_business_id')::uuid
+      and user_id = 'f1000000-0000-4000-8000-000000000001'$$,
   array['pending'::text],
   'business submission atomically creates a pending membership'
 );
