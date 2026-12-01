@@ -51,8 +51,12 @@ class _BusinessDashboardScreenState extends State<BusinessDashboardScreen> {
           _accountChecked = true;
         });
       }
-    } catch (_) {
-      if (mounted) setState(() => _accountChecked = true);
+    } catch (error) {
+      debugPrint('CutroGo business account check failed: ${error.runtimeType}');
+      if (mounted) {
+        setState(() => _accountChecked = true);
+        _showMessage('Impossibile verificare il tipo di account. Riprova.');
+      }
     }
   }
 
@@ -121,9 +125,11 @@ class _BusinessDashboardScreenState extends State<BusinessDashboardScreen> {
       );
       _reload();
     } on PostgrestException catch (error) {
-      _showMessage('Richiesta non completata: ${error.message}');
+      debugPrint('CutroGo business submission failed: ${error.runtimeType}');
+      _showMessage('Richiesta non completata. Verifica i dati e riprova.');
     } catch (error) {
-      _showMessage('Richiesta non completata: $error');
+      debugPrint('CutroGo business submission failed: ${error.runtimeType}');
+      _showMessage('Richiesta non completata. Riprova più tardi.');
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -173,9 +179,11 @@ class _BusinessDashboardScreenState extends State<BusinessDashboardScreen> {
       _showMessage('Richiesta di associazione inviata per la verifica.');
       _reload();
     } on PostgrestException catch (error) {
-      _showMessage('Richiesta non completata: ${error.message}');
+      debugPrint('CutroGo membership request failed: ${error.runtimeType}');
+      _showMessage('Richiesta non completata. Verifica i dati e riprova.');
     } catch (error) {
-      _showMessage('Richiesta non completata: $error');
+      debugPrint('CutroGo membership request failed: ${error.runtimeType}');
+      _showMessage('Richiesta non completata. Riprova più tardi.');
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -248,7 +256,7 @@ class _BusinessDashboardScreenState extends State<BusinessDashboardScreen> {
               child: Padding(
                 padding: const EdgeInsets.all(24),
                 child: Text(
-                  'Impossibile caricare le schede: ${snapshot.error}',
+                  'Impossibile caricare le schede. Controlla la connessione e riprova.',
                 ),
               ),
             );
@@ -296,18 +304,27 @@ class _BusinessCard extends StatelessWidget {
   final VoidCallback onUpdated;
   final ValueChanged<String> onMessage;
 
-  String get _status => business['membership_status'] == 'pending'
-      ? 'In revisione'
-      : business['membership_status'] == 'revoked' &&
-            business['review_note'] != null
-      ? 'Rifiutata'
-      : switch (business['status']) {
-          'pending' => 'In revisione',
-          'published' => 'Pubblicata',
-          'suspended' => 'Sospesa',
-          'archived' => 'Archiviata',
-          _ => 'Bozza',
-        };
+  String get _status {
+    if (business['membership_status'] == 'pending') {
+      return business['status'] == 'pending'
+          ? 'Nuova scheda in revisione'
+          : 'Associazione in revisione';
+    }
+    if (business['membership_status'] == 'revoked' &&
+        business['review_note'] != null) {
+      return 'Rifiutata';
+    }
+    if (business['membership_status'] == 'active') {
+      return switch (business['status']) {
+        'pending' => 'Scheda in revisione',
+        'published' => 'Associazione approvata · Pubblicata',
+        'suspended' => 'Associazione approvata · Sospesa',
+        'archived' => 'Associazione approvata · Archiviata',
+        _ => 'Associazione approvata · Bozza',
+      };
+    }
+    return 'Stato non disponibile';
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -460,7 +477,8 @@ class _BusinessCard extends StatelessWidget {
         onMessage('Scheda aggiornata.');
         onUpdated();
       } catch (error) {
-        onMessage('Salvataggio non riuscito: $error');
+        debugPrint('CutroGo business update failed: ${error.runtimeType}');
+        onMessage('Salvataggio non riuscito. Riprova.');
       }
     }
     name.dispose();
@@ -668,11 +686,16 @@ class _HoursManagerState extends State<_HoursManager> {
   }
 
   Future<List<Map<String, dynamic>>> _load() async {
-    return await supabaseOrNull!
-        .from('business_hours')
-        .select('id,weekday,opens_at,closes_at,is_closed')
-        .eq('business_id', widget.businessId)
-        .order('weekday');
+    try {
+      return await supabaseOrNull!
+          .from('business_hours')
+          .select('id,weekday,opens_at,closes_at,is_closed')
+          .eq('business_id', widget.businessId)
+          .order('weekday');
+    } catch (error) {
+      debugPrint('CutroGo business hours loading failed: ${error.runtimeType}');
+      rethrow;
+    }
   }
 
   void _reload() => setState(() => _hours = _load());
@@ -693,7 +716,8 @@ class _HoursManagerState extends State<_HoursManager> {
       });
       _reload();
     } catch (error) {
-      widget.onMessage('Orario non salvato: $error');
+      debugPrint('CutroGo business hours insert failed: ${error.runtimeType}');
+      widget.onMessage('Orario non salvato. Riprova.');
     }
   }
 
@@ -702,7 +726,8 @@ class _HoursManagerState extends State<_HoursManager> {
       await supabaseOrNull!.from('business_hours').delete().eq('id', id);
       _reload();
     } catch (error) {
-      widget.onMessage('Orario non eliminato: $error');
+      debugPrint('CutroGo business hours delete failed: ${error.runtimeType}');
+      widget.onMessage('Orario non eliminato. Riprova.');
     }
   }
 
@@ -744,7 +769,20 @@ class _HoursManagerState extends State<_HoursManager> {
                   future: _hours,
                   builder: (context, snapshot) {
                     if (snapshot.hasError) {
-                      return Center(child: Text('Errore: ${snapshot.error}'));
+                      return Center(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Text(
+                              'Impossibile caricare gli orari. Riprova.',
+                            ),
+                            TextButton(
+                              onPressed: _reload,
+                              child: const Text('Riprova'),
+                            ),
+                          ],
+                        ),
+                      );
                     }
                     if (!snapshot.hasData) {
                       return const Center(child: CircularProgressIndicator());

@@ -115,7 +115,11 @@ class _AddressSearchInputState extends State<AddressSearchInput> {
       });
     } catch (error) {
       if (mounted && requestVersion == _requestVersion) {
-        setState(() => _error = 'Ricerca indirizzi non riuscita: $error');
+        debugPrint('CutroGo address search failed: ${error.runtimeType}');
+        setState(
+          () => _error =
+              'Ricerca indirizzi non riuscita. Controlla la rete e riprova.',
+        );
       }
     } finally {
       if (mounted && requestVersion == _requestVersion) {

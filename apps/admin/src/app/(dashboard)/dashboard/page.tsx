@@ -11,6 +11,14 @@ const collections = [
   { title: "Servizi utili", table: "useful_services", href: "/services", hasPending: false },
 ] as const;
 
+function getDashboardReviewWindow() {
+  const now = new Date();
+  return {
+    now: now.toISOString(),
+    reviewCutoff: new Date(now.getTime() - 90 * 24 * 60 * 60 * 1000).toISOString(),
+  };
+}
+
 export default function DashboardPage() {
   return (
     <>
@@ -59,7 +67,8 @@ async function DashboardStats() {
   if (!supabase) {
     return <section className="panel empty-state">Collega Supabase per caricare la panoramica.</section>;
   }
-  const [stats, requests] = await Promise.all([
+  const { now, reviewCutoff } = getDashboardReviewWindow();
+  const [stats, requests, reviewCounts] = await Promise.all([
     Promise.all(
       collections.map(async ({ table, hasPending }) => {
         const statuses = ["published", "draft", "archived", ...(hasPending ? ["pending"] : [])];
@@ -78,6 +87,25 @@ async function DashboardStats() {
       .from("business_memberships")
       .select("id", { count: "exact", head: true })
       .eq("status", "pending"),
+    Promise.all(
+      collections.map(async ({ table }) => {
+        let query = supabase
+          .from(table)
+          .select("id", { count: "exact", head: true })
+          .eq("status", "published");
+        if (table === "useful_services") {
+          query = query.or(
+            `verified_at.is.null,verified_at.lt.${reviewCutoff}`,
+          );
+        } else {
+          query = query.lt("updated_at", reviewCutoff);
+        }
+        if (table === "events") query = query.gte("starts_at", now);
+        const { count, error } = await query;
+        if (error) throw error;
+        return count ?? 0;
+      }),
+    ),
   ]);
   if (requests.error) throw requests.error;
 
@@ -91,6 +119,9 @@ async function DashboardStats() {
           <span className="muted tiny">
             {stats[index].published ?? 0} pubblicati · {stats[index].draft ?? 0} bozze · {stats[index].archived ?? 0} archiviati
             {item.hasPending ? ` · ${stats[index].pending ?? 0} in revisione` : ""}
+          </span>
+          <span className="muted tiny">
+            {reviewCounts[index]} da verificare
           </span>
         </Link>
       ))}

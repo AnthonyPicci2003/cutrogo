@@ -12,7 +12,11 @@ client or in this repository.
   Storage buckets.
 - `supabase/migrations/` contains the initial PostgreSQL schema, RLS policies,
   Storage policies, and the `delete-account` function's database dependencies.
-- `supabase/seed.sql` adds Cutro and starter categories for local development.
+- `supabase/seed.sql` adds only Cutro and starter categories. It contains no
+  demo users or published demo content.
+- `supabase/seed.local-demo.sql` is an optional UI fixture file and is not
+  referenced by the Supabase CLI configuration. Never include it in hosted
+  deployments.
 - `supabase/functions/delete-account/` contains the account deletion Edge
   Function.
 - `apps/admin/.env.example` shows the two public values required by the admin
@@ -97,7 +101,8 @@ Review the dry run and migration list before applying. If the hosted database
 already contains manually created schema, inspect and capture that schema
 before pushing migrations; do not blindly overwrite or reset it. Repeat the
 review and push steps for production only after staging has been checked. Do
-not use `--include-seed` in production; the seed is development data.
+not use `--include-seed` in production; the configured seed is for local
+bootstrap, while optional fictional UI fixtures live in an unconfigured file.
 
 After applying migrations, open **Project Settings → API** and copy the
 project URL and public publishable key to `apps/admin/.env.local` for local web

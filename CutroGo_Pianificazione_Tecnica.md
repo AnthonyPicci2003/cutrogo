@@ -4,13 +4,14 @@
 
 **Versione:** 1.3\
 **Data:** 28 novembre 2026\
-**Stato:** Bozza tecnica di riferimento per avvio sviluppo\
+**Stato:** Riferimento architetturale per il monorepo in implementazione\
 **Client mobile:** Flutter (Android e iOS)\
 **Backend:** Supabase (PostgreSQL, Auth, Storage, Row Level Security)\
 **Web administration:** Next.js (App Router, TypeScript)\
 **Push notifications:** Firebase Cloud Messaging (FCM), implementazione
 futura\
-**Repository:** monorepo GitHub già creato e attualmente vuoto
+**Repository:** monorepo GitHub CutroGo; stato di implementazione e attività
+aperte sono tracciati in [CutroGo_Piano_Completamento.md](CutroGo_Piano_Completamento.md).
 
 ------------------------------------------------------------------------
 
@@ -25,9 +26,10 @@ inizialmente a Cutro. Il prodotto iniziale comprenderà:
 4.  Un sistema di autenticazione e autorizzazione basato su Supabase Auth, ruoli e associazioni utente-attività.
 5.  Uno storage centralizzato per immagini e contenuti multimediali.
 
-Il progetto dovrà partire da una repository vuota e arrivare a una prima
-versione **realmente funzionante**, non a un prototipo composto da
-schermate statiche o dati simulati.
+L’obiettivo è portare il progetto a una prima versione **realmente
+funzionante**, non a un prototipo composto da schermate statiche o dati
+simulati. Questo documento descrive architettura e requisiti; per lo stato
+del codice e la sequenza operativa fa fede il piano di completamento.
 
 La prima release dovrà consentire a chiunque di consultare i contenuti pubblici anche senza account; offrire ai cittadini la registrazione facoltativa per le funzionalità personali; autenticare titolari e amministratori; permettere ai titolari di creare e gestire la propria scheda dall'app Flutter (con eventuale approvazione amministrativa prima della pubblicazione), gestire l'intero catalogo dal pannello web e visualizzare nell'app i contenuti pubblicati.
 

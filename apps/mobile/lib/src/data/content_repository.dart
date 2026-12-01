@@ -25,6 +25,8 @@ class ContentRepository {
       'name',
       'short_description',
       'address',
+      'phone',
+      'email',
     ]);
     if (filter != null) query = query.or(filter);
     return await query.order('name').order('id').range(offset, offset + 49);
@@ -32,6 +34,7 @@ class ContentRepository {
 
   Future<List<Map<String, dynamic>>> listEvents({
     String? search,
+    String? categoryId,
     int offset = 0,
   }) async {
     var query = client
@@ -39,7 +42,22 @@ class ContentRepository {
         .select('id,title,slug,summary,venue_name,starts_at,cover_path')
         .eq('status', 'published')
         .gte('starts_at', DateTime.now().toUtc().toIso8601String());
-    final filter = _searchFilter(search, ['title', 'summary', 'venue_name']);
+    if (categoryId != null) {
+      query = client
+          .from('events')
+          .select(
+            'id,title,slug,summary,venue_name,starts_at,cover_path,event_category_links!inner(category_id)',
+          )
+          .eq('status', 'published')
+          .gte('starts_at', DateTime.now().toUtc().toIso8601String())
+          .eq('event_category_links.category_id', categoryId);
+    }
+    final filter = _searchFilter(search, [
+      'title',
+      'summary',
+      'venue_name',
+      'address',
+    ]);
     if (filter != null) query = query.or(filter);
     return await query
         .order('starts_at')
@@ -70,7 +88,13 @@ class ContentRepository {
           'id,title,category,description,phone,website_url,address,image_path,source_url,verified_at',
         )
         .eq('status', 'published');
-    final filter = _searchFilter(search, ['title', 'category', 'description']);
+    final filter = _searchFilter(search, [
+      'title',
+      'category',
+      'description',
+      'address',
+      'phone',
+    ]);
     if (filter != null) query = query.or(filter);
     return await query.order('category').order('id').range(offset, offset + 49);
   }

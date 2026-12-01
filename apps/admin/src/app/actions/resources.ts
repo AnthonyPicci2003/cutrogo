@@ -98,6 +98,15 @@ function buildPayload(
   if (allowedFields.has("slug") && name) {
     payload.slug = slugify(name);
   }
+  if (
+    resource === "services" &&
+    values.status === "published" &&
+    (!values.source_url?.trim() || !values.verified_at?.trim())
+  ) {
+    throw new Error(
+      "Per pubblicare un servizio indica la fonte e la data di verifica.",
+    );
+  }
   return payload;
 }
 
@@ -213,6 +222,43 @@ export async function reviewBusinessRequest(
   } catch (error) {
     console.error("CutroGo membership review failed", error);
     return { error: "La revisione non è riuscita. Ricarica la pagina e riprova." };
+  }
+}
+
+export async function reviewAccountTypeRequest(
+  requestIdInput: string,
+  approve: boolean,
+  reviewNoteInput: string,
+): Promise<ActionResult> {
+  const requestId = uuidSchema.safeParse(requestIdInput);
+  const reviewNote = z.string().trim().max(1000).safeParse(reviewNoteInput);
+  if (
+    !requestId.success ||
+    typeof approve !== "boolean" ||
+    !reviewNote.success ||
+    (!approve && !reviewNote.data)
+  ) {
+    return { error: "Richiesta non valida." };
+  }
+
+  try {
+    const { supabase } = await requireAdmin();
+    const { error } = await supabase.rpc(
+      "review_account_type_change_request",
+      {
+        target_request_id: requestId.data,
+        approve,
+        decision_note: reviewNote.data || null,
+      },
+    );
+    if (error) throw error;
+    revalidatePath("/account-requests");
+    revalidatePath("/requests");
+    revalidatePath("/dashboard");
+    return { success: true };
+  } catch (error) {
+    console.error("CutroGo account type request review failed", error);
+    return { error: "La revisione non è riuscita. Ricarica e riprova." };
   }
 }
 

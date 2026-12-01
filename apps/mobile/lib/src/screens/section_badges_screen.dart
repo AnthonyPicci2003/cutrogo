@@ -23,32 +23,46 @@ class _SectionBadgesScreenState extends State<SectionBadgesScreen> {
   ];
 
   final Map<BadgeCategory, String> _imagePaths = {};
-  late final Future<void> _loadBadges = _load();
+  late Future<void> _loadBadges;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadBadges = _load();
+  }
 
   Future<void> _load() async {
-    final client = supabaseOrNull;
-    if (client == null || client.auth.currentUser == null) {
-      throw StateError('Accedi con un account amministratore.');
-    }
-    final isAdmin = await client.rpc('has_admin_role') as bool;
-    if (!isAdmin) {
-      throw StateError('Questa sezione è riservata agli amministratori.');
-    }
-    final rows = await client
-        .from('app_section_badges')
-        .select('category,image_path');
-    if (!mounted) return;
-    setState(() {
-      for (final row in rows) {
-        final matchingCategories = BadgeCategory.values.where(
-          (item) => item.name == row['category'],
-        );
-        if (matchingCategories.isNotEmpty) {
-          _imagePaths[matchingCategories.first] = row['image_path'].toString();
-        }
+    try {
+      final client = supabaseOrNull;
+      if (client == null || client.auth.currentUser == null) {
+        throw StateError('Accedi con un account amministratore.');
       }
-    });
+      final isAdmin = await client.rpc('has_admin_role') as bool;
+      if (!isAdmin) {
+        throw StateError('Questa sezione è riservata agli amministratori.');
+      }
+      final rows = await client
+          .from('app_section_badges')
+          .select('category,image_path');
+      if (!mounted) return;
+      setState(() {
+        for (final row in rows) {
+          final matchingCategories = BadgeCategory.values.where(
+            (item) => item.name == row['category'],
+          );
+          if (matchingCategories.isNotEmpty) {
+            _imagePaths[matchingCategories.first] = row['image_path']
+                .toString();
+          }
+        }
+      });
+    } catch (error) {
+      debugPrint('CutroGo section badge loading failed: ${error.runtimeType}');
+      rethrow;
+    }
   }
+
+  void _retryLoad() => setState(() => _loadBadges = _load());
 
   Future<void> _saveBadge(BadgeCategory category, File image) async {
     final client = supabaseOrNull;
@@ -89,7 +103,17 @@ class _SectionBadgesScreenState extends State<SectionBadgesScreen> {
             return Center(
               child: Padding(
                 padding: const EdgeInsets.all(24),
-                child: Text('Impossibile caricare i badge: ${snapshot.error}'),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Text('Impossibile caricare i badge. Riprova.'),
+                    const SizedBox(height: 8),
+                    TextButton(
+                      onPressed: _retryLoad,
+                      child: const Text('Riprova'),
+                    ),
+                  ],
+                ),
               ),
             );
           }

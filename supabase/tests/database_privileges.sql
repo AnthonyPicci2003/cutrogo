@@ -1,6 +1,6 @@
 begin;
 
-select plan(26);
+select plan(35);
 
 select is(
   (
@@ -13,11 +13,12 @@ select is(
         'municipalities', 'profiles', 'user_roles', 'business_categories',
         'businesses', 'business_memberships', 'business_hours', 'business_images',
         'events', 'event_categories', 'event_category_links', 'places',
-        'useful_services', 'favorite_businesses', 'favorite_events', 'favorite_places'
+        'useful_services', 'favorite_businesses', 'favorite_events', 'favorite_places',
+        'account_type_change_requests'
       ])
       and c.relrowsecurity
   ),
-  16,
+  17,
   'RLS is enabled on every MVP application table'
 );
 select is(has_table_privilege('anon', 'public.municipalities', 'select'), true,
@@ -52,6 +53,16 @@ select is(has_table_privilege('authenticated', 'public.favorite_businesses', 'in
   'authenticated users can create favorites subject to owner RLS');
 select is(has_table_privilege('authenticated', 'public.favorite_businesses', 'update'), false,
   'favorites do not allow unnecessary updates');
+select is(has_table_privilege('anon', 'public.account_type_change_requests', 'select'), false,
+  'anonymous clients cannot read account type requests');
+select is(has_table_privilege('authenticated', 'public.account_type_change_requests', 'select'), true,
+  'authenticated clients can read only requests allowed by RLS');
+select is(has_table_privilege('authenticated', 'public.account_type_change_requests', 'insert'), false,
+  'account type requests must use the validated function');
+select is(has_table_privilege('authenticated', 'public.account_type_change_requests', 'update'), false,
+  'clients cannot update account request review state directly');
+select is(has_table_privilege('authenticated', 'public.account_type_change_requests', 'delete'), false,
+  'clients cannot delete account type requests directly');
 select is(has_table_privilege('service_role', 'public.businesses', 'delete'), true,
   'trusted server functions retain table access for account deletion');
 
@@ -73,6 +84,18 @@ select is(has_function_privilege(
 select is(has_function_privilege(
   'authenticated', 'public.review_business_membership_with_note(uuid,boolean,text)', 'execute'
 ), true, 'authenticated clients can call the checked membership review with notes');
+select is(has_function_privilege(
+  'anon', 'public.request_business_account_type_change(text)', 'execute'
+), false, 'anonymous clients cannot request account type changes');
+select is(has_function_privilege(
+  'authenticated', 'public.request_business_account_type_change(text)', 'execute'
+), true, 'authenticated clients can submit checked account type requests');
+select is(has_function_privilege(
+  'anon', 'public.review_account_type_change_request(uuid,boolean,text)', 'execute'
+), false, 'anonymous clients cannot review account type requests');
+select is(has_function_privilege(
+  'authenticated', 'public.review_account_type_change_request(uuid,boolean,text)', 'execute'
+), true, 'authenticated clients can call the role-checked account type review');
 select is(has_function_privilege('anon', 'public.has_admin_role()', 'execute'), true,
   'RLS can call the safe anonymous admin-role predicate');
 select is(has_function_privilege(

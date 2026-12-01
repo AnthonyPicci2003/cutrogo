@@ -1,7 +1,7 @@
 # CutroGo — piano di completamento e messa in produzione
 
-**Audit del repository:** 30 novembre 2026
-**Stato:** piano operativo basato sul codice e sulla documentazione presenti nel repository.
+**Audit del repository:** 1 dicembre 2026
+**Stato:** piano operativo aggiornato sul codice e sulla documentazione presenti nel repository.
 **Obiettivo:** portare l’MVP a una release coerente, verificata e pronta per utenti reali.
 
 ## 1. Valutazione sintetica
@@ -59,25 +59,26 @@ Nel backend il tipo account va salvato in `profiles` con una migrazione e con va
 
 ### P0 — Allineamento prodotto e messa in sicurezza dei contenuti
 
-- [ ] Separare chiaramente seed locale e dati hosted: aggiungere una protezione operativa esplicita e documentata contro seed demo in staging/produzione.
+- [x] Separare chiaramente seed locale e dati hosted: seed automatico ridotto a Cutro/categorie, fixture UI spostate in un file non configurato, runbook aggiornato.
 - [ ] Definire il catalogo minimo reale per Cutro: attività, categorie, eventi, luoghi e servizi utili. Per ogni voce stabilire proprietario del dato, fonte, data di verifica e responsabile degli aggiornamenti.
 - [ ] Verificare telefoni, indirizzi, coordinate, orari, URL, diritti d’uso immagini, alt text e stato di pubblicazione prima di caricare contenuti reali.
-- [ ] Decidere il comportamento dei servizi urgenti/informativi: mostrare fonte e data di verifica, definire scadenza/revisione periodica e rendere evidente che l’app non sostituisce i canali ufficiali di emergenza.
-- [ ] Scegliere esplicitamente se i servizi utili fanno parte dell’MVP pubblico. Raccomandazione: completarli, dato che schema e pannello sono già predisposti.
+- [x] Decidere il comportamento dei servizi urgenti/informativi: fonte e data obbligatorie alla pubblicazione, revisione ogni 90 giorni, avviso per le verifiche scadute e disclaimer per le emergenze.
+- [x] Confermare i servizi utili nell’MVP pubblico e completare il percorso pubblico già predisposto.
 
 **Criterio di uscita:** nessun dato fittizio o dimostrativo è visibile agli utenti negli ambienti hosted; tutti i contenuti pubblicati hanno una fonte/proprietario e una verifica editoriale.
 
 ### P1 — Completamento dell’esperienza mobile MVP
 
 - [x] Aggiungere alla registrazione la scelta fra account personale e account attività/associazione, con descrizioni chiare delle funzionalità comuni e aggiuntive; per account attività raccogliere anche il nome dell’attività/associazione senza presentarlo come verifica già avvenuta.
-- [x] Aggiungere una migrazione per il tipo account in `profiles`, valori validi e default `personal` per gli utenti esistenti. Salvare la scelta iniziale tramite un percorso di signup controllato; non usare un campo modificabile dal client come autorizzazione. *(Implementazione completata; test SQL locale non eseguito: Docker non disponibile.)*
-- [ ] Nel profilo/navigazione mostrare l’accesso all’area attività solo per account attività/associazione. Per gli account personali non mostrare azioni di richiesta associazione; prevedere un percorso chiaro per richiedere in seguito il cambio tipo.
-- [ ] Nell’area attività, distinguere “nessuna scheda”, “richiesta in revisione”, “associazione in revisione”, “approvata” e “rifiutata”. Consentire a un account attività di inviare/seguire richieste; consentire personalizzazione e modifica solo per membership attive.
-- [ ] Mostrare nell’admin il tipo account e i dati dichiarati dal richiedente come supporto alla revisione, senza considerarli prova automatica di titolarità.
+- [x] Aggiungere una migrazione per il tipo account in `profiles`, valori validi e default `personal` per gli utenti esistenti. Salvare la scelta iniziale tramite un percorso di signup controllato; non usare un campo modificabile dal client come autorizzazione. *(Implementazione completata; test SQL locale non eseguito: CLI Supabase e Docker non disponibili in questo ambiente.)*
+- [x] Nel profilo/navigazione mostrare l’accesso all’area attività solo per account attività/associazione; gli account personali possono inviare una richiesta di cambio tipo soggetta ad approvazione admin.
+- [x] Nell’area attività distinguere assenza di schede, nuove schede/associazioni in revisione, associazione approvata e rifiutata; modifiche e upload restano riservati alle membership attive.
+- [x] Mostrare nell’admin il tipo account e i dati dichiarati dal richiedente come supporto alla revisione, senza considerarli prova automatica di titolarità; aggiunta coda di revisione per i cambi tipo.
 - [x] Aggiungere “Servizi utili” alla home e alla navigazione/esplorazione mobile; collegare lista e dettaglio, ricerca e apertura telefono/sito/mappa. *(Verificato con analyze e widget test mobile.)*
-- [ ] Aggiungere filtri di categoria agli eventi e definire i filtri di ricerca prioritari per attività, luoghi e servizi.
-- [ ] Migliorare elenchi con paginazione o caricamento progressivo, refresh e gestione degli errori; evitare il filtraggio locale di un insieme troncato a 50 record.
-- [ ] Completare il flusso preferiti dalla lista e dettaglio, inclusi stati anonimo, autenticato, vuoto e record non più pubblicato.
+- [x] Aggiungere filtri di categoria agli eventi. *(Filtri server-side per categorie attive, coerenti con ricerca, paginazione e refresh.)*
+- [x] Definire i campi di ricerca: attività (nome, descrizione breve, indirizzo, telefono, email), luoghi (nome, descrizione, indirizzo), servizi (titolo, categoria, descrizione, indirizzo, telefono).
+- [x] Migliorare gli elenchi con paginazione/caricamento progressivo, refresh e gestione degli errori; filtri e ricerca sono eseguiti lato database. *(Flutter analyze e test widget passano.)*
+- [x] Completare il flusso preferiti dalla lista e dettaglio, inclusi stati anonimo, autenticato, vuoto e record non più pubblicato; la lista si aggiorna al ritorno dal dettaglio.
 - [ ] Rivedere login e registrazione, recupero password, conferma email e redirect/deep link su Android e iOS.
 - [ ] Completare i campi e la presentazione della scheda titolare; mostrare chiaramente richiesta pendente, approvata o respinta e cosa può fare l’utente in ciascuno stato.
 - [x] Rendere il profilo veritiero rispetto alle funzioni disponibili: rimuovere/riformulare preferenze notifiche non operative; chiarire dati facoltativi e possibilità di cancellare l’account. *(Rimossa la preferenza notifiche fittizia; l’account resta eliminabile dal profilo.)*
@@ -88,17 +89,17 @@ Nel backend il tipo account va salvato in `profiles` con una migrazione e con va
 ### P2 — Back office e gestione editoriale
 
 - [x] Aggiungere filtri per stato e paginazione nelle tabelle admin; distinguere chiaramente bozze, in revisione, pubblicate, sospese/annullate e archiviate. *(Filtri di ricerca/stato e pagine successive implementati, inclusi gli orari.)*
-- [ ] Migliorare dashboard con contatori per stato, richieste pendenti e contenuti prossimi alla revisione/scadenza. *(Contatori per pubblicati, bozze, archiviati e richieste pending implementati; resta da definire il criterio editoriale per le scadenze.)*
+- [x] Migliorare dashboard con contatori per stato, richieste pendenti e contenuti prossimi alla revisione/scadenza. *(Contatori per stato e richieste pending; servizi da verificare dopo 90 giorni o senza fonte/data, altri contenuti pubblicati non aggiornati da 90 giorni.)*
 - [ ] Completare l’editing dei campi e delle relazioni necessarie per contenuti reali; verificare flusso categorie, orari, coordinate e media per ogni risorsa.
 - [x] Rendere la revisione delle richieste completa: identificare il richiedente, visualizzare i dati inviati, motivare il rifiuto e registrare chi/quando ha deciso. *(Il flusso attuale non prevede allegati; motivo obbligatorio e audit SQL implementati. La verifica pgTAP resta da eseguire quando Docker sarà disponibile.)*
 - [x] Aggiungere controlli di conferma e vincoli UX per eliminazione/archiviazione, evitando cancellazioni accidentali di dati collegati. *(Conferma per archiviazione ed eliminazione con avviso di irreversibilità/collegamenti.)*
-- [ ] Fornire una procedura editoriale documentata per verificare e aggiornare servizi e informazioni pubbliche, con date di revisione.
+- [x] Fornire una procedura editoriale documentata per verificare e aggiornare servizi pubblici, con fonti, date e revisione ogni 90 giorni.
 
 **Criterio di uscita:** un editor può gestire il catalogo senza SQL; un amministratore può controllare richieste e ruoli; operazioni e stati sono comprensibili e recuperabili.
 
 ### P3 — Verifica tecnica, sicurezza e resilienza
 
-- [ ] Eseguire i comandi già documentati in `docs/operations/release-checklist.md` e correggere tutti gli errori: lint/typecheck/build admin, format/analyze/test Flutter, test database Supabase.
+- [ ] Eseguire i comandi già documentati in `docs/operations/release-checklist.md` e correggere tutti gli errori: lint/typecheck/build admin, format/analyze/test Flutter, test database Supabase. *(Admin lint, TypeScript e build; Flutter format, analyze, test widget e build Android debug passano. Test DB bloccati: CLI Supabase e Docker non disponibili.)*
 - [ ] Eseguire prove end-to-end su staging con account anonimo, utente, titolare, editor, admin e super admin; provare isolamento tra due attività, accesso ai dati pending, upload e cancellazione account.
 - [ ] Verificare migrazioni applicate a un database vuoto e a staging; controllare che le migrazioni siano ripetibili e non dipendano da modifiche manuali.
 - [x] Ampliare la CI con test SQL/RLS (avvio Supabase locale o job equivalente) e controlli di build mobile coerenti; mantenere i segreti fuori dai log e dai client. *(Workflow aggiunto; esito del job GitHub da verificare dopo push.)*
@@ -157,7 +158,7 @@ CutroGo può essere dichiarato **pronto per una beta controllata** quando i crit
 
 ## 8. Note sull’audit
 
-- L’analisi è stata svolta leggendo struttura, schermate, repository, migrazioni, seed, documenti e workflow presenti nel repository.
-- Non sono stati eseguiti build, test automatici, deployment o verifiche su progetti Supabase hosted durante questo audit.
+- L’analisi iniziale ha esaminato struttura, schermate, repository, migrazioni, seed, documenti e workflow presenti nel repository; il lavoro successivo ha completato le modifiche locali descritte sopra.
+- Verifiche locali eseguite: lint/typecheck/build admin e format/analyze/test widget/build Android debug. I test Supabase, deployment, prove end-to-end e verifiche su progetti hosted non sono stati eseguiti in questo ambiente.
 - La presenza di codice o documentazione non dimostra che SMTP, ambienti hosted, dominio, backup o account store siano già configurati: questi elementi richiedono verifica operativa.
 - Al momento dell’analisi la working tree riportava una modifica già presente a `apps/mobile/pubspec.lock`; non è stata modificata nell’ambito di questo piano.

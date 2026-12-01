@@ -47,9 +47,16 @@ class _ListScreenState extends State<ListScreen> {
 
   Future<List<Map<String, dynamic>>> _loadCategories() async {
     final client = supabaseOrNull;
-    if (client == null) return [];
+    if (client == null ||
+        (widget.kind != ListKind.businesses &&
+            widget.kind != ListKind.events)) {
+      return [];
+    }
+    final table = widget.kind == ListKind.events
+        ? 'event_categories'
+        : 'business_categories';
     return await client
-        .from('business_categories')
+        .from(table)
         .select('id,name')
         .eq('is_active', true)
         .order('sort_order');
@@ -63,7 +70,10 @@ class _ListScreenState extends State<ListScreen> {
         search: _search.text,
         categoryId: _categoryId,
       ),
-      ListKind.events => repository.listEvents(search: _search.text),
+      ListKind.events => repository.listEvents(
+        search: _search.text,
+        categoryId: _categoryId,
+      ),
       ListKind.places => repository.listPlaces(search: _search.text),
       ListKind.services => repository.listServices(search: _search.text),
     };
@@ -94,6 +104,7 @@ class _ListScreenState extends State<ListScreen> {
         ),
         ListKind.events => await repository.listEvents(
           search: _search.text,
+          categoryId: _categoryId,
           offset: offset,
         ),
         ListKind.places => await repository.listPlaces(
@@ -124,6 +135,15 @@ class _ListScreenState extends State<ListScreen> {
     }
   }
 
+  void _selectCategory(String? categoryId) {
+    setState(() {
+      _categoryId = categoryId;
+      _moreItems.clear();
+      _hasMore = true;
+      _items = _load();
+    });
+  }
+
   @override
   void dispose() {
     _search.dispose();
@@ -146,23 +166,21 @@ class _ListScreenState extends State<ListScreen> {
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
               child: OutlinedButton.icon(
-                onPressed: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => const _ServicesScreen(),
-                  ),
-                ),
+                onPressed: () => context.go('/services'),
                 icon: const Icon(Icons.health_and_safety_outlined),
                 label: const Text('Consulta i servizi utili'),
               ),
             ),
-          if (widget.kind == ListKind.businesses && hasBackend)
+          if ((widget.kind == ListKind.businesses ||
+                  widget.kind == ListKind.events) &&
+              hasBackend)
             FutureBuilder<List<Map<String, dynamic>>>(
               future: _categories,
               builder: (context, snapshot) {
                 if (snapshot.hasError) {
                   return Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 16),
-                    child: Text('Categorie non disponibili: ${snapshot.error}'),
+                    child: const Text('Categorie non disponibili. Riprova.'),
                   );
                 }
                 return SizedBox(
@@ -174,14 +192,7 @@ class _ListScreenState extends State<ListScreen> {
                       ChoiceChip(
                         label: const Text('Tutte'),
                         selected: _categoryId == null,
-                        onSelected: (_) {
-                          setState(() {
-                            _categoryId = null;
-                            _moreItems.clear();
-                            _hasMore = true;
-                            _items = _load();
-                          });
-                        },
+                        onSelected: (_) => _selectCategory(null),
                       ),
                       ...?snapshot.data?.map(
                         (category) => Padding(
@@ -189,14 +200,8 @@ class _ListScreenState extends State<ListScreen> {
                           child: ChoiceChip(
                             label: Text(category['name'].toString()),
                             selected: _categoryId == category['id'].toString(),
-                            onSelected: (_) {
-                              setState(() {
-                                _categoryId = category['id'].toString();
-                                _moreItems.clear();
-                                _hasMore = true;
-                                _items = _load();
-                              });
-                            },
+                            onSelected: (_) =>
+                                _selectCategory(category['id'].toString()),
                           ),
                         ),
                       ),
@@ -237,7 +242,7 @@ class _ListScreenState extends State<ListScreen> {
                         return _EmptyState(
                           icon: Icons.error_outline,
                           title: 'Caricamento non riuscito',
-                          message: snapshot.error.toString(),
+                          message: 'Controlla la connessione e riprova.',
                           action: TextButton(
                             onPressed: _refresh,
                             child: const Text('Riprova'),
@@ -455,57 +460,6 @@ class _EmptyState extends StatelessWidget {
           ],
         ),
       ),
-    );
-  }
-}
-
-class _ServicesScreen extends StatelessWidget {
-  const _ServicesScreen();
-
-  @override
-  Widget build(BuildContext context) {
-    final repository = contentRepository;
-    return Scaffold(
-      appBar: AppBar(title: const Text('Servizi utili')),
-      body: repository == null
-          ? const Center(child: Text('Backend non configurato.'))
-          : FutureBuilder<List<Map<String, dynamic>>>(
-              future: repository.listServices(),
-              builder: (context, snapshot) {
-                if (snapshot.hasError) {
-                  return Center(child: Text('Errore: ${snapshot.error}'));
-                }
-                if (!snapshot.hasData) {
-                  return const Center(child: CircularProgressIndicator());
-                }
-                if (snapshot.data!.isEmpty) {
-                  return const Center(
-                    child: Text('Nessun servizio pubblicato.'),
-                  );
-                }
-                return ListView(
-                  padding: const EdgeInsets.all(16),
-                  children: snapshot.data!
-                      .map(
-                        (row) => AppPanel(
-                          margin: const EdgeInsets.only(bottom: 8),
-                          child: ListTile(
-                            title: Text(row['title'].toString()),
-                            subtitle: Text(
-                              '${row['category'] ?? ''}${row['description'] == null ? '' : '\n${row['description']}'}',
-                            ),
-                            isThreeLine: row['description'] != null,
-                            leading: const SectionBadgeIcon(
-                              category: BadgeCategory.services,
-                              fallbackIcon: Icons.local_hospital_outlined,
-                            ),
-                          ),
-                        ),
-                      )
-                      .toList(),
-                );
-              },
-            ),
     );
   }
 }

@@ -113,8 +113,13 @@ class _BadgeUploaderState extends State<BadgeUploader> {
       await widget.onImageChange(file);
     } catch (error) {
       if (mounted) {
+        debugPrint('CutroGo badge image update failed: ${error.runtimeType}');
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Immagine non aggiornata: $error')),
+          const SnackBar(
+            content: Text(
+              'Immagine non aggiornata. Controlla il file e riprova.',
+            ),
+          ),
         );
       }
     } finally {

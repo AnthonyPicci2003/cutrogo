@@ -66,7 +66,8 @@ class _AuthScreenState extends State<AuthScreen> {
         if (mounted) context.go('/profile');
       }
     } catch (error) {
-      _showMessage('Autenticazione non riuscita: $error');
+      debugPrint('CutroGo authentication failed: ${error.runtimeType}');
+      _showMessage('Autenticazione non riuscita. Controlla i dati e riprova.');
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -92,7 +93,8 @@ class _AuthScreenState extends State<AuthScreen> {
       _showMessage(
         'Se l’indirizzo è registrato, riceverai le istruzioni via email.',
       );
-    } catch (_) {
+    } catch (error) {
+      debugPrint('CutroGo password reset failed: ${error.runtimeType}');
       _showMessage(
         'Impossibile inviare il recupero password. Riprova più tardi.',
       );

@@ -19,6 +19,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
   bool _isAdmin = false;
   bool _isBusinessAccount = false;
   bool _accountTypeLoaded = false;
+  bool _accountRequestSubmitting = false;
+  String? _accountRequestStatus;
+  String? _accountRequestNote;
 
   @override
   void initState() {
@@ -50,19 +53,82 @@ class _ProfileScreenState extends State<ProfileScreen> {
           .select('account_type')
           .eq('id', user.id)
           .maybeSingle();
+      final request = await client
+          .from('account_type_change_requests')
+          .select('status,review_note')
+          .eq('user_id', user.id)
+          .order('created_at', ascending: false)
+          .limit(1)
+          .maybeSingle();
       if (mounted) {
         setState(() {
           _isBusinessAccount = row?['account_type'] == 'business';
+          _accountRequestStatus = request?['status']?.toString();
+          _accountRequestNote = request?['review_note']?.toString();
           _accountTypeLoaded = true;
         });
       }
-    } catch (_) {
+    } catch (error) {
       if (mounted) {
         setState(() {
           _isBusinessAccount = false;
           _accountTypeLoaded = true;
         });
+        _showMessage('Impossibile verificare il tipo di account.');
+        debugPrint('CutroGo account type load failed: ${error.runtimeType}');
       }
+    }
+  }
+
+  Future<void> _requestBusinessAccountTypeChange() async {
+    final controller = TextEditingController();
+    final businessName = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Richiedi account attività'),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          maxLength: 160,
+          textCapitalization: TextCapitalization.words,
+          decoration: const InputDecoration(
+            labelText: 'Nome attività o associazione',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Annulla'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, controller.text.trim()),
+            child: const Text('Invia richiesta'),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (businessName == null) return;
+    if (businessName.isEmpty) {
+      _showMessage('Inserisci il nome dell’attività o associazione.');
+      return;
+    }
+
+    final client = supabaseOrNull;
+    if (client == null) return;
+    setState(() => _accountRequestSubmitting = true);
+    try {
+      await client.rpc(
+        'request_business_account_type_change',
+        params: {'requested_business_name': businessName},
+      );
+      await _loadAccountType();
+      if (mounted) _showMessage('Richiesta inviata per la verifica.');
+    } catch (error) {
+      debugPrint('CutroGo account type request failed: ${error.runtimeType}');
+      _showMessage('Richiesta non inviata. Riprova più tardi.');
+    } finally {
+      if (mounted) setState(() => _accountRequestSubmitting = false);
     }
   }
 
@@ -77,7 +143,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
       await supabaseOrNull?.auth.signOut();
       if (mounted) setState(() {});
     } catch (error) {
-      _showMessage('Impossibile uscire: $error');
+      debugPrint('CutroGo sign out failed: ${error.runtimeType}');
+      _showMessage('Impossibile uscire dall’account. Riprova.');
     }
   }
 
@@ -88,7 +155,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
       final isAdmin = await client!.rpc('has_admin_role') as bool;
       if (mounted) setState(() => _isAdmin = isAdmin);
     } catch (error) {
-      _showMessage('Ruolo amministratore non verificato: $error');
+      debugPrint('CutroGo admin role check failed: ${error.runtimeType}');
+      _showMessage('Impossibile verificare i permessi amministrativi.');
     }
   }
 
@@ -159,7 +227,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
         if (mounted) _showMessage('Profilo aggiornato.');
       }
     } catch (error) {
-      _showMessage('Aggiornamento non riuscito: $error');
+      debugPrint('CutroGo profile update failed: ${error.runtimeType}');
+      _showMessage('Profilo non aggiornato. Riprova.');
     } finally {
       name.dispose();
       phone.dispose();
@@ -204,7 +273,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
         _showMessage('Account eliminato.');
       }
     } catch (error) {
-      _showMessage('Eliminazione non riuscita: $error');
+      debugPrint('CutroGo account deletion failed: ${error.runtimeType}');
+      _showMessage('Eliminazione account non riuscita. Riprova più tardi.');
     }
   }
 
@@ -313,6 +383,36 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 onPressed: () => context.push('/business-dashboard'),
                 child: const Text('Le mie attività'),
               ),
+            if (_accountTypeLoaded && !_isBusinessAccount) ...[
+              const SizedBox(height: 10),
+              if (_accountRequestStatus == 'pending')
+                const Text(
+                  'Richiesta per account attività in revisione.',
+                  textAlign: TextAlign.center,
+                )
+              else ...[
+                OutlinedButton(
+                  onPressed: _accountRequestSubmitting
+                      ? null
+                      : _requestBusinessAccountTypeChange,
+                  child: Text(
+                    _accountRequestStatus == 'rejected'
+                        ? 'Invia una nuova richiesta account attività'
+                        : 'Richiedi account attività o associazione',
+                  ),
+                ),
+                if (_accountRequestStatus == 'rejected' &&
+                    (_accountRequestNote?.isNotEmpty ?? false))
+                  Padding(
+                    padding: const EdgeInsets.only(top: 6),
+                    child: Text(
+                      'Ultima richiesta respinta: $_accountRequestNote',
+                      textAlign: TextAlign.center,
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ),
+              ],
+            ],
             if (_isAdmin) ...[
               const SizedBox(height: 10),
               OutlinedButton(

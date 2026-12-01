@@ -54,6 +54,7 @@ class _DetailScreenState extends State<DetailScreen> {
         .from(_table)
         .select(columns)
         .eq('id', widget.id)
+        .eq('status', 'published')
         .single();
   }
 
@@ -71,7 +72,8 @@ class _DetailScreenState extends State<DetailScreen> {
           .maybeSingle();
       if (mounted) setState(() => _isFavorite = existing != null);
     } on PostgrestException catch (error) {
-      _showError('Impossibile caricare il preferito: ${error.message}');
+      debugPrint('CutroGo favorite load failed: ${error.message}');
+      _showError('Impossibile verificare lo stato del preferito.');
     }
   }
 
@@ -127,7 +129,8 @@ class _DetailScreenState extends State<DetailScreen> {
         );
       }
     } on PostgrestException catch (error) {
-      _showError(error.message);
+      debugPrint('CutroGo favorite update failed: ${error.message}');
+      _showError('Modifica del preferito non riuscita. Riprova.');
     }
   }
 
@@ -171,7 +174,8 @@ class _DetailScreenState extends State<DetailScreen> {
         ),
       );
     } catch (error) {
-      _showError('Condivisione non riuscita: $error');
+      debugPrint('CutroGo content share failed: ${error.runtimeType}');
+      _showError('Condivisione non riuscita. Riprova.');
     }
   }
 
@@ -203,9 +207,7 @@ class _DetailScreenState extends State<DetailScreen> {
             return Center(
               child: Padding(
                 padding: const EdgeInsets.all(24),
-                child: Text(
-                  'Impossibile caricare il contenuto: ${snapshot.error}',
-                ),
+                child: Text('Contenuto non disponibile o non più pubblicato.'),
               ),
             );
           }
@@ -213,6 +215,9 @@ class _DetailScreenState extends State<DetailScreen> {
             return const Center(child: CircularProgressIndicator());
           }
           final item = snapshot.data!;
+          final verifiedAt = DateTime.tryParse(
+            item['verified_at']?.toString() ?? '',
+          );
           final title = (item['name'] ?? item['title'] ?? '').toString();
           final description =
               (item['description'] ??
@@ -309,10 +314,34 @@ class _DetailScreenState extends State<DetailScreen> {
                       ? null
                       : DateTime.parse(item['ends_at'].toString()).toLocal(),
                 ),
-              if (item['source_url'] != null)
+              if (widget.kind == 'services')
+                AppPanel(
+                  padding: const EdgeInsets.all(14),
+                  child: const Text(
+                    'Informazione indicativa, non sostituisce i canali ufficiali. '
+                    'In caso di emergenza, contatta i servizi di emergenza locali.',
+                  ),
+                ),
+              if (verifiedAt != null)
                 _DetailLine(
                   icon: Icons.verified_outlined,
-                  text: 'Fonte verificata',
+                  text:
+                      'Verificato il ${_formatItalianDate(verifiedAt.toLocal())}',
+                ),
+              if (widget.kind == 'services' && verifiedAt == null)
+                const Text('Data di verifica non disponibile.'),
+              if (widget.kind == 'services' &&
+                  verifiedAt != null &&
+                  verifiedAt.isBefore(
+                    DateTime.now().subtract(const Duration(days: 90)),
+                  ))
+                const Text(
+                  'Verifica da aggiornare: questa informazione non è stata riconfermata negli ultimi 90 giorni.',
+                ),
+              if (item['source_url'] != null)
+                _DetailLine(
+                  icon: Icons.open_in_new,
+                  text: 'Apri la fonte',
                   onTap: () => _openLink(item['source_url'].toString()),
                 ),
               if (widget.kind == 'businesses')
@@ -351,6 +380,24 @@ class _DetailScreenState extends State<DetailScreen> {
     'services' => 'service-media',
     _ => 'business-media',
   };
+}
+
+String _formatItalianDate(DateTime date) {
+  const months = [
+    'gennaio',
+    'febbraio',
+    'marzo',
+    'aprile',
+    'maggio',
+    'giugno',
+    'luglio',
+    'agosto',
+    'settembre',
+    'ottobre',
+    'novembre',
+    'dicembre',
+  ];
+  return '${date.day} ${months[date.month - 1]} ${date.year}';
 }
 
 class _EventSchedule extends StatelessWidget {
@@ -451,7 +498,7 @@ class _BusinessHours extends StatelessWidget {
           .order('weekday'),
       builder: (context, snapshot) {
         if (snapshot.hasError) {
-          return Text('Orari non disponibili: ${snapshot.error}');
+          return const Text('Orari non disponibili o non verificati.');
         }
         if (!snapshot.hasData) {
           return const Padding(
@@ -460,7 +507,7 @@ class _BusinessHours extends StatelessWidget {
           );
         }
         if (snapshot.data!.isEmpty) {
-          return const SizedBox.shrink();
+          return const Text('Orari non disponibili o non verificati.');
         }
         return AppPanel(
           padding: const EdgeInsets.all(14),

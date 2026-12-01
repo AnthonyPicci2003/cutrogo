@@ -444,6 +444,9 @@ export function ResourceManager({
             disabled={pending}
             required={
               field.required ||
+              (resource === "services" &&
+                values.status === "published" &&
+                (field.name === "source_url" || field.name === "verified_at")) ||
               (isBusinessHours &&
                 values.is_closed !== "true" &&
                 (field.name === "opens_at" || field.name === "closes_at"))

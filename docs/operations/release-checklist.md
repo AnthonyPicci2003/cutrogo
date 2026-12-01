@@ -13,6 +13,9 @@
   credentials; do not add those credentials to this repository.
 - Set up backups, recovery tests, privacy policy, terms, and verified content
   sources before production.
+- Follow [service content review](service-content-review.md): published
+  services require a source and verification date and are reviewed every
+  90 days.
 - Run the web lint/typecheck/build, Flutter format/analyze/tests/debug Android
   build, and Supabase
   RLS tests against the release candidate.
