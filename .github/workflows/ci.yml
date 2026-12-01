@@ -49,9 +49,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: supabase/setup-cli@v1
+        id: setup-supabase
         with:
-          version: latest
+          version: 3.4.0
       - run: supabase start
       - run: supabase test db
-      - if: always()
+      - if: always() && steps.setup-supabase.outcome == 'success'
         run: supabase stop
