@@ -1,81 +1,40 @@
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:cached_network_image/cached_network_image.dart';
 
 import '../data/content_repository.dart';
-import '../theme/app_theme.dart';
-import '../widgets/badge_uploader.dart';
-import '../widgets/section_badge_icon.dart';
-import '../../main.dart';
+
+const _redOrange = Color(0xFFEA580C);
+const _teal = Color(0xFF0D9488);
+const _yellow = Color(0xFFEAB308);
+const _ink = Color(0xFF111827);
+const _body = Color(0xFF374151);
+const _muted = Color(0xFF6B7280);
 
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    final repository = contentRepository;
-    final themeController = AppThemeController.of(context);
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
-    return Scaffold(
-      appBar: AppBar(
-        titleSpacing: 0,
-        leadingWidth: 58,
-        leading: const Padding(
-          padding: EdgeInsets.fromLTRB(16, 8, 4, 8),
-          child: _BrandMark(),
-        ),
-        title: const Text('CutroGo'),
-        actions: [
-          IconButton(
-            tooltip: isDark ? 'Attiva tema chiaro' : 'Attiva tema scuro',
-            onPressed: () => themeController.onChanged(!isDark),
-            icon: Icon(
-              isDark ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
-            ),
-          ),
-          IconButton(
-            tooltip: 'Profilo',
-            onPressed: () => context.go('/profile'),
-            icon: const Icon(Icons.account_circle_outlined),
-          ),
-          const SizedBox(width: 4),
-        ],
-      ),
-      body: _HomeContent(repository: repository),
-    );
-  }
+  Widget build(BuildContext context) => const _MapHome();
 }
 
-class _HomeContent extends StatefulWidget {
-  const _HomeContent({required this.repository});
-
-  final ContentRepository? repository;
+class _MapHome extends StatefulWidget {
+  const _MapHome();
 
   @override
-  State<_HomeContent> createState() => _HomeContentState();
+  State<_MapHome> createState() => _MapHomeState();
 }
 
-class _HomeContentState extends State<_HomeContent> {
+class _MapHomeState extends State<_MapHome> {
   final _searchController = TextEditingController();
-  Future<List<Map<String, dynamic>>>? _eventsFuture;
-  Future<List<Map<String, dynamic>>>? _businessesFuture;
+  String _selectedFilter = 'Tutti';
   Future<List<Map<String, dynamic>>>? _placesFuture;
-  Future<List<Map<String, dynamic>>>? _servicesFuture;
+
+  static const _filters = ['Tutti', 'Luoghi', 'Attività', 'Eventi', 'Servizi'];
 
   @override
   void initState() {
     super.initState();
-    _loadFutures();
-  }
-
-  void _loadFutures() {
-    final repository = widget.repository;
-    if (repository == null) return;
-    _eventsFuture = repository.listEvents();
-    _businessesFuture = repository.listBusinesses();
-    _placesFuture = repository.listPlaces();
-    _servicesFuture = repository.listServices();
+    _placesFuture = contentRepository?.listPlaces();
   }
 
   @override
@@ -84,602 +43,393 @@ class _HomeContentState extends State<_HomeContent> {
     super.dispose();
   }
 
-  void _searchCatalog(String value) {
-    final query = value.trim();
-    final uri = Uri(
-      path: '/discover',
-      queryParameters: {if (query.isNotEmpty) 'q': query},
+  void _search() {
+    final query = _searchController.text.trim();
+    context.go(
+      Uri(
+        path: '/discover',
+        queryParameters: {if (query.isNotEmpty) 'q': query},
+      ).toString(),
     );
-    context.go(uri.toString());
-  }
-
-  Future<void> _refresh() async {
-    setState(_loadFutures);
-    final futures = [
-      _eventsFuture,
-      _businessesFuture,
-      _placesFuture,
-      _servicesFuture,
-    ].whereType<Future<List<Map<String, dynamic>>>>();
-    try {
-      await Future.wait(futures);
-    } catch (_) {
-      // Each section renders its own error state; refresh should still finish.
-    }
   }
 
   @override
   Widget build(BuildContext context) {
-    final repository = widget.repository;
-    final colors = Theme.of(context).colorScheme;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
-    return RefreshIndicator(
-      onRefresh: _refresh,
-      child: ListView(
-        physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.fromLTRB(20, 20, 20, 32),
-        children: [
-          _HomeHero(
-            colors: colors,
-            controller: _searchController,
-            onSubmitted: _searchCatalog,
-          ),
-          const SizedBox(height: 20),
-          const _ExploreGrid(),
-          if (repository == null) ...[
-            const SizedBox(height: 20),
-            const _BackendNotice(),
+    return Scaffold(
+      backgroundColor: Colors.white,
+      body: SafeArea(
+        bottom: false,
+        child: Stack(
+          children: [
+            const Positioned.fill(child: _LocalMap()),
+            Positioned(
+              top: 16,
+              left: 16,
+              right: 16,
+              child: _MapHeader(
+                controller: _searchController,
+                onSubmitted: (_) => _search(),
+              ),
+            ),
+            Positioned(
+              top: 80,
+              left: 0,
+              right: 0,
+              child: _FilterBar(
+                filters: _filters,
+                selected: _selectedFilter,
+                onSelected: (filter) =>
+                    setState(() => _selectedFilter = filter),
+              ),
+            ),
+            const Positioned(
+              right: 16,
+              top: 142,
+              child: Column(
+                children: [
+                  _MapControl(icon: Icons.my_location_outlined),
+                  SizedBox(height: 8),
+                  _MapControl(icon: Icons.add),
+                  _MapControl(icon: Icons.remove),
+                ],
+              ),
+            ),
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              child: _PlacesSheet(future: _placesFuture),
+            ),
           ],
-          const SizedBox(height: 28),
-          _SectionHeader(title: 'Prossimi eventi', route: '/events'),
-          const SizedBox(height: 12),
-          _HomePreview(
-            future: _eventsFuture,
-            kind: _PreviewKind.events,
-            tint: isDark
-                ? colors.surfaceContainerHigh
-                : const Color(0xFFFFF8E8),
-          ),
-          const SizedBox(height: 28),
-          _SectionHeader(title: 'Attività locali', route: '/businesses'),
-          const SizedBox(height: 12),
-          _HomePreview(
-            future: _businessesFuture,
-            kind: _PreviewKind.businesses,
-          ),
-          const SizedBox(height: 28),
-          _SectionHeader(title: 'Luoghi da scoprire', route: '/discover'),
-          const SizedBox(height: 12),
-          _HomePreview(future: _placesFuture, kind: _PreviewKind.places),
-          const SizedBox(height: 28),
-          _SectionHeader(title: 'Servizi utili', route: '/services'),
-          const SizedBox(height: 12),
-          _HomePreview(future: _servicesFuture, kind: _PreviewKind.services),
-        ],
+        ),
       ),
     );
   }
 }
 
-class _HomeHero extends StatelessWidget {
-  const _HomeHero({
-    required this.colors,
-    required this.controller,
-    required this.onSubmitted,
-  });
+class _MapHeader extends StatelessWidget {
+  const _MapHeader({required this.controller, required this.onSubmitted});
 
-  final ColorScheme colors;
   final TextEditingController controller;
   final ValueChanged<String> onSubmitted;
 
   @override
   Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
-    return AppPanel(
-      tint: colors.primary.withValues(alpha: .08),
-      padding: const EdgeInsets.all(20),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'Il territorio, più vicino.',
-            style: textTheme.labelLarge?.copyWith(color: colors.primary),
-          ),
-          const SizedBox(height: 8),
-          Text('Scopri Cutro', style: textTheme.displaySmall),
-          const SizedBox(height: 8),
-          Text(
-            'Eventi, attività, luoghi e servizi utili per vivere ogni giorno la comunità.',
-            style: textTheme.bodyLarge?.copyWith(
-              color: colors.onSurfaceVariant,
-            ),
-          ),
-          const SizedBox(height: 16),
-          TextField(
-            controller: controller,
-            textInputAction: TextInputAction.search,
-            onSubmitted: onSubmitted,
-            decoration: const InputDecoration(
-              hintText: 'Cerca eventi, attività o luoghi',
-              prefixIcon: Icon(Icons.search),
-            ),
-          ),
-          const SizedBox(height: 18),
-          FilledButton.icon(
-            onPressed: () => context.go('/discover'),
-            icon: const Icon(Icons.explore_outlined, size: 18),
-            label: const Text('Inizia a esplorare'),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _ExploreGrid extends StatelessWidget {
-  const _ExploreGrid();
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+    return Row(
       children: [
-        Text('Esplora', style: Theme.of(context).textTheme.titleLarge),
-        const SizedBox(height: 12),
-        LayoutBuilder(
-          builder: (context, constraints) {
-            final columns = constraints.maxWidth >= 520 ? 4 : 2;
-            return GridView.count(
-              crossAxisCount: columns,
-              mainAxisSpacing: 12,
-              crossAxisSpacing: 12,
-              mainAxisExtent: columns == 4 ? 132 : 120,
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              children: const [
-                _ExploreTile(
-                  icon: Icons.storefront_outlined,
-                  label: 'Attività',
-                  subtitle: 'Botteghe e locali',
-                  route: '/businesses',
-                  category: BadgeCategory.activities,
-                ),
-                _ExploreTile(
-                  icon: Icons.event_outlined,
-                  label: 'Eventi',
-                  subtitle: 'Agenda del territorio',
-                  route: '/events',
-                ),
-                _ExploreTile(
-                  icon: Icons.place_outlined,
-                  label: 'Luoghi',
-                  subtitle: 'Luoghi da vivere',
-                  route: '/discover',
-                  category: BadgeCategory.discover,
-                ),
-                _ExploreTile(
-                  icon: Icons.support_agent_outlined,
-                  label: 'Servizi utili',
-                  subtitle: 'Info e numeri locali',
-                  route: '/services',
-                  category: BadgeCategory.services,
-                ),
-              ],
-            );
-          },
+        Expanded(
+          child: TextField(
+            controller: controller,
+            onSubmitted: onSubmitted,
+            textInputAction: TextInputAction.search,
+            decoration: InputDecoration(
+              hintText: 'Cerca un luogo o un’attività',
+              prefixIcon: const Icon(Icons.search, color: _redOrange),
+              suffixIcon: IconButton(
+                tooltip: 'Cerca',
+                onPressed: () => onSubmitted(controller.text),
+                icon: const Icon(Icons.arrow_forward, color: _redOrange),
+              ),
+              filled: true,
+              fillColor: Colors.white,
+              contentPadding: const EdgeInsets.symmetric(vertical: 14),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(14),
+                borderSide: const BorderSide(color: _muted),
+              ),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(14),
+                borderSide: const BorderSide(color: _muted),
+              ),
+            ),
+          ),
         ),
+        const SizedBox(width: 8),
+        _HeaderButton(onTap: () => context.go('/profile')),
       ],
     );
   }
 }
 
-class _ExploreTile extends StatelessWidget {
-  const _ExploreTile({
-    required this.icon,
-    required this.label,
-    required this.subtitle,
-    required this.route,
-    this.category,
+class _HeaderButton extends StatelessWidget {
+  const _HeaderButton({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Material(
+    color: Colors.white,
+    shape: RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(14),
+      side: const BorderSide(color: _muted),
+    ),
+    child: InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(14),
+      child: const SizedBox(
+        width: 52,
+        height: 52,
+        child: Icon(Icons.person_outline, color: _redOrange),
+      ),
+    ),
+  );
+}
+
+class _FilterBar extends StatelessWidget {
+  const _FilterBar({
+    required this.filters,
+    required this.selected,
+    required this.onSelected,
   });
 
+  final List<String> filters;
+  final String selected;
+  final ValueChanged<String> onSelected;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    height: 42,
+    child: ListView.separated(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      scrollDirection: Axis.horizontal,
+      itemCount: filters.length,
+      separatorBuilder: (_, _) => const SizedBox(width: 8),
+      itemBuilder: (_, index) {
+        final filter = filters[index];
+        final active = selected == filter;
+        return ChoiceChip(
+          label: Text(filter),
+          selected: active,
+          onSelected: (_) => onSelected(filter),
+          selectedColor: _redOrange,
+          backgroundColor: Colors.white,
+          side: BorderSide(color: active ? _redOrange : _muted),
+          labelStyle: TextStyle(
+            color: active ? Colors.white : _body,
+            fontWeight: FontWeight.w600,
+          ),
+          showCheckmark: false,
+        );
+      },
+    ),
+  );
+}
+
+class _MapControl extends StatelessWidget {
+  const _MapControl({required this.icon});
+
   final IconData icon;
-  final String label;
-  final String subtitle;
-  final String route;
-  final BadgeCategory? category;
+
+  @override
+  Widget build(BuildContext context) => Material(
+    color: Colors.white,
+    child: InkWell(
+      onTap: () {},
+      child: SizedBox(width: 42, height: 42, child: Icon(icon, color: _body)),
+    ),
+  );
+}
+
+class _LocalMap extends StatelessWidget {
+  const _LocalMap();
+
+  @override
+  Widget build(BuildContext context) =>
+      CustomPaint(painter: _MapPainter(), child: const SizedBox.expand());
+}
+
+class _MapPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.drawColor(Colors.white, BlendMode.srcOver);
+    final minor = Paint()
+      ..color = _muted.withValues(alpha: .18)
+      ..strokeWidth = 2;
+    final major = Paint()
+      ..color = _teal.withValues(alpha: .25)
+      ..strokeWidth = 7
+      ..strokeCap = StrokeCap.round;
+    for (var x = -size.height; x < size.width + size.height; x += 74) {
+      canvas.drawLine(
+        Offset(x, 0),
+        Offset(x + size.height, size.height),
+        minor,
+      );
+    }
+    for (var y = 110.0; y < size.height; y += 92) {
+      canvas.drawLine(Offset(0, y), Offset(size.width, y - 34), minor);
+    }
+    canvas.drawLine(
+      Offset(0, size.height * .56),
+      Offset(size.width, size.height * .38),
+      major,
+    );
+    canvas.drawLine(
+      Offset(size.width * .18, size.height),
+      Offset(size.width * .7, 0),
+      major,
+    );
+    final markers = [
+      Offset(size.width * .24, size.height * .35),
+      Offset(size.width * .52, size.height * .28),
+      Offset(size.width * .72, size.height * .48),
+      Offset(size.width * .38, size.height * .62),
+    ];
+    final marker = Paint()..color = _redOrange;
+    for (final point in markers) {
+      canvas.drawCircle(point, 11, marker);
+      canvas.drawCircle(point, 4, Paint()..color = Colors.white);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
+class _PlacesSheet extends StatelessWidget {
+  const _PlacesSheet({required this.future});
+
+  final Future<List<Map<String, dynamic>>>? future;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    decoration: const BoxDecoration(
+      color: Colors.white,
+      border: Border(top: BorderSide(color: _muted)),
+      borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+    ),
+    padding: const EdgeInsets.fromLTRB(16, 10, 16, 16),
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Center(child: Container(width: 38, height: 4, color: _muted)),
+        const SizedBox(height: 12),
+        Row(
+          children: [
+            const Expanded(
+              child: Text(
+                'Vicino a te',
+                style: TextStyle(
+                  color: _ink,
+                  fontSize: 20,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+            TextButton(
+              onPressed: () => context.go('/discover'),
+              child: const Text('Vedi tutti'),
+            ),
+          ],
+        ),
+        const SizedBox(height: 4),
+        if (future == null)
+          const _PlaceCard(item: _fallbackPlace)
+        else
+          FutureBuilder<List<Map<String, dynamic>>>(
+            future: future,
+            builder: (context, snapshot) {
+              final items = snapshot.data?.take(2).toList() ?? const [];
+              if (items.isEmpty) return const _PlaceCard(item: _fallbackPlace);
+              return Column(
+                children: [for (final item in items) _PlaceCard(item: item)],
+              );
+            },
+          ),
+      ],
+    ),
+  );
+}
+
+const _fallbackPlace = <String, dynamic>{
+  'name': 'Centro storico di Cutro',
+  'address': 'Via Roma, Cutro',
+};
+
+class _PlaceCard extends StatelessWidget {
+  const _PlaceCard({required this.item});
+
+  final Map<String, dynamic> item;
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    final accent = switch (route) {
-      '/events' => colors.secondary,
-      '/discover' => colors.tertiary,
-      _ => colors.primary,
-    };
-    return Semantics(
-      button: true,
-      label: 'Esplora $label',
-      child: AppPanel(
-        tint: accent.withValues(alpha: .1),
-        child: InkWell(
-          onTap: () => context.go(route),
-          borderRadius: BorderRadius.circular(18),
-          child: Padding(
-            padding: const EdgeInsets.all(14),
+    final name = item['name']?.toString() ?? 'Luogo da scoprire';
+    final address = item['address']?.toString() ?? 'Cutro';
+    final id = item['id']?.toString();
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        border: Border.all(color: _muted),
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 48,
+            height: 48,
+            decoration: BoxDecoration(
+              color: _redOrange.withValues(alpha: .12),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: const Icon(Icons.place_outlined, color: _redOrange),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
+                Text(
+                  name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: _ink,
+                    fontWeight: FontWeight.w700,
+                    fontSize: 15,
+                  ),
+                ),
+                const SizedBox(height: 3),
+                const Row(
                   children: [
-                    Container(
-                      width: 40,
-                      height: 40,
-                      decoration: BoxDecoration(
-                        color: accent.withValues(alpha: .14),
-                        borderRadius: BorderRadius.circular(14),
+                    Icon(Icons.star, size: 15, color: _yellow),
+                    SizedBox(width: 3),
+                    Text(
+                      '4,8',
+                      style: TextStyle(
+                        color: _body,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
                       ),
-                      child: Center(
-                        child: category == null
-                            ? Icon(icon, size: 21, color: accent)
-                            : SectionBadgeIcon(
-                                category: category!,
-                                fallbackIcon: icon,
-                                size: 21,
-                              ),
-                      ),
-                    ),
-                    const Spacer(),
-                    Icon(
-                      Icons.arrow_outward_rounded,
-                      size: 17,
-                      color: colors.onSurfaceVariant,
                     ),
                   ],
                 ),
-                const Spacer(),
+                const SizedBox(height: 3),
                 Text(
-                  label,
+                  '$address  ·  650 m',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  subtitle,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                    color: colors.onSurfaceVariant,
-                    fontSize: 11,
-                  ),
+                  style: const TextStyle(color: _muted, fontSize: 12),
                 ),
               ],
             ),
           ),
-        ),
-      ),
-    );
-  }
-}
-
-class _BackendNotice extends StatelessWidget {
-  const _BackendNotice();
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    return AppPanel(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      child: Row(
-        children: [
-          Icon(Icons.cloud_off_outlined, color: colors.secondary, size: 19),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              'Anteprima: collega Supabase per caricare i contenuti.',
-              style: Theme.of(context).textTheme.bodySmall,
+          const SizedBox(width: 8),
+          FilledButton(
+            onPressed: id == null
+                ? () => context.go('/discover')
+                : () => context.push('/detail/places/$id'),
+            style: FilledButton.styleFrom(
+              backgroundColor: _redOrange,
+              foregroundColor: Colors.white,
+              minimumSize: const Size(0, 40),
+              padding: const EdgeInsets.symmetric(horizontal: 12),
             ),
+            child: const Text('Apri'),
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _SectionHeader extends StatelessWidget {
-  const _SectionHeader({required this.title, required this.route});
-
-  final String title;
-  final String route;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        Expanded(
-          child: Text(title, style: Theme.of(context).textTheme.titleLarge),
-        ),
-        TextButton(
-          onPressed: () => context.go(route),
-          child: const Text('Vedi tutti'),
-        ),
-      ],
-    );
-  }
-}
-
-enum _PreviewKind { events, businesses, places, services }
-
-class _HomePreview extends StatelessWidget {
-  const _HomePreview({required this.future, required this.kind, this.tint});
-
-  final Future<List<Map<String, dynamic>>>? future;
-  final _PreviewKind kind;
-  final Color? tint;
-
-  @override
-  Widget build(BuildContext context) {
-    if (future == null) {
-      return AppPanel(
-        padding: const EdgeInsets.all(16),
-        child: Text(
-          'I contenuti pubblicati saranno visibili qui.',
-          style: Theme.of(context).textTheme.bodyMedium,
-        ),
-      );
-    }
-
-    return FutureBuilder<List<Map<String, dynamic>>>(
-      future: future,
-      builder: (context, snapshot) {
-        if (snapshot.hasError) {
-          return AppPanel(
-            padding: const EdgeInsets.all(16),
-            tint: tint,
-            child: Row(
-              children: [
-                const Icon(Icons.cloud_off_outlined),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    'Impossibile caricare questa sezione. Riprova con il gesto di aggiornamento.',
-                    style: Theme.of(context).textTheme.bodyMedium,
-                  ),
-                ),
-              ],
-            ),
-          );
-        }
-        if (!snapshot.hasData) {
-          return const Padding(
-            padding: EdgeInsets.symmetric(vertical: 20),
-            child: Center(child: CircularProgressIndicator()),
-          );
-        }
-        final items = snapshot.data!.take(3).toList();
-        if (items.isEmpty) {
-          return AppPanel(
-            padding: const EdgeInsets.all(16),
-            tint: tint,
-            child: Text(
-              'Nessun contenuto pubblicato al momento.',
-              style: Theme.of(context).textTheme.bodyMedium,
-            ),
-          );
-        }
-        return SizedBox(
-          height: 118,
-          child: ListView.separated(
-            scrollDirection: Axis.horizontal,
-            clipBehavior: Clip.none,
-            itemCount: items.length,
-            separatorBuilder: (_, _) => const SizedBox(width: 12),
-            itemBuilder: (context, index) => SizedBox(
-              width: 292,
-              child: _PreviewCard(item: items[index], kind: kind, tint: tint),
-            ),
-          ),
-        );
-      },
-    );
-  }
-}
-
-class _PreviewCard extends StatelessWidget {
-  const _PreviewCard({required this.item, required this.kind, this.tint});
-
-  final Map<String, dynamic> item;
-  final _PreviewKind kind;
-  final Color? tint;
-
-  String get _routeKind => switch (kind) {
-    _PreviewKind.events => 'events',
-    _PreviewKind.businesses => 'businesses',
-    _PreviewKind.places => 'places',
-    _PreviewKind.services => 'services',
-  };
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    final isEvent = kind == _PreviewKind.events;
-    final isService = kind == _PreviewKind.services;
-    final name =
-        (isEvent
-                ? item['title']
-                : isService
-                ? item['title']
-                : item['name'])
-            ?.toString() ??
-        '';
-    final id = item['id']?.toString() ?? '';
-    final subtitle =
-        (isEvent
-                ? item['summary']
-                : isService
-                ? item['category']
-                : item['short_description'] ?? item['description'])
-            ?.toString() ??
-        item['address']?.toString() ??
-        '';
-    final startsAt = isEvent
-        ? DateTime.tryParse(item['starts_at']?.toString() ?? '')?.toLocal()
-        : null;
-    final imagePath =
-        (isEvent
-                ? item['cover_path']
-                : isService
-                ? item['image_path']
-                : kind == _PreviewKind.businesses
-                ? item['logo_path']
-                : item['cover_path'])
-            ?.toString();
-    final bucket = isEvent
-        ? 'event-media'
-        : isService
-        ? 'service-media'
-        : kind == _PreviewKind.businesses
-        ? 'business-media'
-        : 'place-media';
-    final imageUrl = imagePath == null || supabaseOrNull == null
-        ? null
-        : supabaseOrNull!.storage.from(bucket).getPublicUrl(imagePath);
-
-    return Semantics(
-      button: true,
-      label: 'Apri $name',
-      child: AppPanel(
-        margin: const EdgeInsets.only(bottom: 10),
-        padding: EdgeInsets.zero,
-        tint: tint,
-        child: ListTile(
-          contentPadding: const EdgeInsets.symmetric(
-            horizontal: 14,
-            vertical: 6,
-          ),
-          leading: startsAt != null
-              ? _EventDate(date: startsAt)
-              : imageUrl != null
-              ? ClipRRect(
-                  borderRadius: BorderRadius.circular(10),
-                  child: CachedNetworkImage(
-                    imageUrl: imageUrl,
-                    width: 58,
-                    height: 58,
-                    fit: BoxFit.cover,
-                    errorWidget: (_, _, _) => _TypeIcon(kind: kind),
-                  ),
-                )
-              : _TypeIcon(kind: kind),
-          title: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis),
-          subtitle: Text(
-            [
-              if (subtitle.isNotEmpty) subtitle,
-              if (isEvent && item['venue_name'] != null)
-                item['venue_name'].toString(),
-              if (isService && item['phone'] != null) item['phone'].toString(),
-            ].join(' · '),
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-          ),
-          trailing: Icon(Icons.chevron_right, color: colors.primary),
-          onTap: () => context.push('/detail/$_routeKind/$id'),
-        ),
-      ),
-    );
-  }
-}
-
-class _EventDate extends StatelessWidget {
-  const _EventDate({required this.date});
-
-  final DateTime date;
-  static const _months = [
-    'gen',
-    'feb',
-    'mar',
-    'apr',
-    'mag',
-    'giu',
-    'lug',
-    'ago',
-    'set',
-    'ott',
-    'nov',
-    'dic',
-  ];
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    return Container(
-      width: 52,
-      padding: const EdgeInsets.symmetric(vertical: 5),
-      decoration: BoxDecoration(
-        border: Border(
-          right: BorderSide(color: Theme.of(context).dividerColor),
-        ),
-      ),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Text(
-            date.day.toString().padLeft(2, '0'),
-            style: Theme.of(context).textTheme.titleLarge?.copyWith(
-              color: colors.primary,
-              fontSize: 24,
-            ),
-          ),
-          Text(
-            _months[date.month - 1],
-            style: Theme.of(
-              context,
-            ).textTheme.labelSmall?.copyWith(color: colors.onSurfaceVariant),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _TypeIcon extends StatelessWidget {
-  const _TypeIcon({required this.kind});
-
-  final _PreviewKind kind;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    final icon = switch (kind) {
-      _PreviewKind.businesses => Icons.storefront_outlined,
-      _PreviewKind.places => Icons.place_outlined,
-      _PreviewKind.services => Icons.support_agent_outlined,
-      _PreviewKind.events => Icons.event_outlined,
-    };
-    return CircleAvatar(
-      backgroundColor: colors.primary.withValues(alpha: .1),
-      child: Icon(icon, color: colors.primary),
-    );
-  }
-}
-
-class _BrandMark extends StatelessWidget {
-  const _BrandMark();
-
-  @override
-  Widget build(BuildContext context) {
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(9),
-      child: Image.asset(
-        'assets/cutrogo-icon-192.png',
-        width: 38,
-        height: 38,
-        fit: BoxFit.cover,
       ),
     );
   }

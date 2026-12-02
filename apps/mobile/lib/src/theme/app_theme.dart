@@ -3,15 +3,15 @@ import 'dart:ui';
 import 'package:material_ui/material_ui.dart';
 
 abstract final class AppPalette {
-  static const base = Color(0xFFF5F6FA);
+  static const base = Color(0xFFFFFFFF);
   static const surface = Color(0xFFFFFFFF);
-  static const primary = Color(0xFF5B5CE2);
-  static const accent = Color(0xFFFFB454);
-  static const text = Color(0xFF191B2A);
-  static const muted = Color(0xFF777B8C);
-  static const border = Color(0xFFE5E6EE);
-  static const success = Color(0xFF32866A);
-  static const alert = Color(0xFFC74852);
+  static const primary = Color(0xFFEA580C);
+  static const accent = Color(0xFF0D9488);
+  static const text = Color(0xFF111827);
+  static const muted = Color(0xFF6B7280);
+  static const border = Color(0xFF6B7280);
+  static const success = Color(0xFF16A34A);
+  static const alert = Color(0xFFDC2626);
 }
 
 abstract final class AppTheme {
@@ -20,18 +20,16 @@ abstract final class AppTheme {
 
   static ThemeData _build(Brightness brightness) {
     final isDark = brightness == Brightness.dark;
-    final background = isDark ? const Color(0xFF111218) : AppPalette.base;
-    final surface = isDark ? const Color(0xFF1B1C25) : AppPalette.surface;
-    final surfaceAlt = isDark
-        ? const Color(0xFF252631)
-        : const Color(0xFFEBECF4);
-    final primary = isDark ? const Color(0xFFAAA9FF) : AppPalette.primary;
-    final accent = isDark ? const Color(0xFFFFC16C) : AppPalette.accent;
-    final text = isDark ? const Color(0xFFF2F2F7) : AppPalette.text;
-    final muted = isDark ? const Color(0xFFA3A4B3) : AppPalette.muted;
-    final border = isDark ? const Color(0xFF343540) : AppPalette.border;
-    final success = isDark ? const Color(0xFF7DCBAA) : AppPalette.success;
-    final alert = isDark ? const Color(0xFFFF858D) : AppPalette.alert;
+    final background = AppPalette.base;
+    final surface = AppPalette.surface;
+    final surfaceAlt = AppPalette.surface;
+    final primary = AppPalette.primary;
+    final accent = AppPalette.accent;
+    final text = AppPalette.text;
+    final muted = AppPalette.muted;
+    final border = AppPalette.border;
+    final success = AppPalette.success;
+    final alert = AppPalette.alert;
     final scheme =
         ColorScheme.fromSeed(
           seedColor: primary,
