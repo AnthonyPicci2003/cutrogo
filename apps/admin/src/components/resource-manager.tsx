@@ -304,10 +304,24 @@ export function ResourceManager({
   const managedResource =
     isBusinessManager && showBusinessHours ? "business-hours" : resource;
   const definition = getResourceDefinition(managedResource);
+  const defaultPlaceMunicipalityId =
+    resource === "places"
+      ? options.municipalities?.find(
+          (municipality) =>
+            municipality.label.trim().toLocaleLowerCase("it-IT") === "cutrofiano",
+        )?.value ??
+        options.municipalities?.[0]?.value ??
+        ""
+      : "";
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [editing, setEditing] = useState<ResourceRecord | null>(null);
-  const [values, setValues] = useState<Record<string, string>>({});
+  const [values, setValues] = useState<Record<string, string>>(
+    (): Record<string, string> =>
+      resource === "places"
+        ? { municipality_id: defaultPlaceMunicipalityId }
+        : {},
+  );
   const [eventCategoryIds, setEventCategoryIds] = useState<string[]>([]);
   const [message, setMessage] = useState("");
   const [messageIsError, setMessageIsError] = useState(false);
@@ -493,9 +507,11 @@ export function ResourceManager({
             ? field.name === "is_active"
               ? "true"
               : "false"
-            : field.options?.[0]?.value ??
-              options[field.source ?? ""]?.[0]?.value ??
-              "",
+            : field.name === "municipality_id" && resource === "places"
+              ? defaultPlaceMunicipalityId
+              : field.options?.[0]?.value ??
+                options[field.source ?? ""]?.[0]?.value ??
+                "",
         ]),
       ),
     );

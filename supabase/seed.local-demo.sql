@@ -5,15 +5,16 @@
 -- SAFETY: never run this file or configure it as a seed for staging/production.
 -- It contains fictional records marked as published for local UI development.
 
--- Five municipalities keep the schema ready for the planned multi-municipality
--- model while the product continues to present Cutro as its sole MVP location.
+-- Municipality options include Cutrofiano for place administration; demo
+-- business and content records remain focused on Cutro.
 insert into public.municipalities (id, name, slug, province, region, country_code)
 values
   ('10000000-0000-4000-8000-000000000001', 'Cutro', 'cutro', 'Crotone', 'Calabria', 'IT'),
   ('10000000-0000-4000-8000-000000000002', 'Crotone (demo)', 'crotone-demo', 'Crotone', 'Calabria', 'IT'),
   ('10000000-0000-4000-8000-000000000003', 'Isola di Capo Rizzuto (demo)', 'isola-capo-rizzuto-demo', 'Crotone', 'Calabria', 'IT'),
   ('10000000-0000-4000-8000-000000000004', 'San Mauro Marchesato (demo)', 'san-mauro-marchesato-demo', 'Crotone', 'Calabria', 'IT'),
-  ('10000000-0000-4000-8000-000000000005', 'Roccabernarda (demo)', 'roccabernarda-demo', 'Crotone', 'Calabria', 'IT')
+  ('10000000-0000-4000-8000-000000000005', 'Roccabernarda (demo)', 'roccabernarda-demo', 'Crotone', 'Calabria', 'IT'),
+  ('10000000-0000-4000-8000-000000000006', 'Cutrofiano', 'cutrofiano', 'Lecce', 'Puglia', 'IT')
 on conflict (slug) do update set
   name = excluded.name,
   province = excluded.province,

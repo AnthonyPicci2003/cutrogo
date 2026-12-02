@@ -1,7 +1,9 @@
 -- Minimal bootstrap data for local development.
 -- No demo users or published content are included in the configured seed.
 insert into public.municipalities (name, slug, province, region, country_code)
-values ('Cutro', 'cutro', 'Crotone', 'Calabria', 'IT')
+values
+  ('Cutro', 'cutro', 'Crotone', 'Calabria', 'IT'),
+  ('Cutrofiano', 'cutrofiano', 'Lecce', 'Puglia', 'IT')
 on conflict (slug) do update set
   name = excluded.name,
   province = excluded.province,
