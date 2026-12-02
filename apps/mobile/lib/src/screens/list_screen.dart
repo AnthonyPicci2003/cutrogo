@@ -424,7 +424,7 @@ class _PlacesMapTabState extends State<PlacesMapTab> {
 
   void _handleTileError(TileImage _, Object _, StackTrace? _) {
     if (!mounted || _tileLoadFailed) return;
-    setState(() => _tileLoadFailed = true);
+    _tileLoadFailed = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -637,7 +637,7 @@ class _PlacesMapTabState extends State<PlacesMapTab> {
               Positioned(
                 top: 76,
                 left: AppSpacing.md,
-                right: AppSpacing.md,
+                right: AppSpacing.lg + 64,
                 child: IgnorePointer(
                   child: AppPanel(
                     padding: const EdgeInsets.all(AppSpacing.md),
