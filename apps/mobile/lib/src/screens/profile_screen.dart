@@ -6,6 +6,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../theme/app_theme.dart';
 import '../../main.dart';
+import '../widgets/business_account_request_dialog.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -87,33 +88,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   Future<void> _requestBusinessAccountTypeChange() async {
-    final controller = TextEditingController();
     final businessName = await showDialog<String>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Richiedi account attività'),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          maxLength: 160,
-          textCapitalization: TextCapitalization.words,
-          decoration: const InputDecoration(
-            labelText: 'Nome attività o associazione',
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Annulla'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, controller.text.trim()),
-            child: const Text('Invia richiesta'),
-          ),
-        ],
-      ),
+      builder: (_) => const BusinessAccountRequestDialog(),
     );
-    controller.dispose();
     if (businessName == null) return;
     if (businessName.isEmpty) {
       _showMessage('Inserisci il nome dell’attività o associazione.');
@@ -171,80 +149,26 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   Future<void> _editProfile(User user) async {
     final metadata = user.userMetadata ?? const <String, dynamic>{};
-    final name = TextEditingController(
-      text: (metadata['display_name'] ?? metadata['full_name'] ?? '')
-          .toString(),
-    );
-    final phone = TextEditingController(
-      text: (metadata['phone'] ?? user.phone ?? '').toString(),
-    );
-    final city = TextEditingController(
-      text: (metadata['city'] ?? 'Cutro, KR').toString(),
-    );
-    final updated = await showDialog<bool>(
+    final profile = await showDialog<Map<String, String>>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Modifica profilo'),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(
-                controller: name,
-                textCapitalization: TextCapitalization.words,
-                decoration: const InputDecoration(labelText: 'Nome completo'),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: phone,
-                keyboardType: TextInputType.phone,
-                decoration: const InputDecoration(labelText: 'Telefono'),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: city,
-                textCapitalization: TextCapitalization.words,
-                decoration: const InputDecoration(labelText: 'Città'),
-              ),
-            ],
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Annulla'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Salva'),
-          ),
-        ],
+      builder: (_) => _ProfileEditDialog(
+        name: (metadata['display_name'] ?? metadata['full_name'] ?? '')
+            .toString(),
+        phone: (metadata['phone'] ?? user.phone ?? '').toString(),
+        city: (metadata['city'] ?? 'Cutro, KR').toString(),
       ),
     );
+    if (profile == null) return;
 
     try {
-      if (updated == true) {
-        await supabaseOrNull!.auth.updateUser(
-          UserAttributes(
-            data: {
-              'display_name': name.text.trim(),
-              'phone': phone.text.trim(),
-              'city': city.text.trim(),
-            },
-          ),
-        );
-        if (mounted) {
-          setState(() {});
-          _showMessage('Profilo aggiornato.');
-        }
+      await supabaseOrNull!.auth.updateUser(UserAttributes(data: profile));
+      if (mounted) {
+        setState(() {});
+        _showMessage('Profilo aggiornato.');
       }
     } catch (error) {
       debugPrint('CutroGo profile update failed: ${error.runtimeType}');
       _showMessage('Profilo non aggiornato. Riprova.');
-    } finally {
-      name.dispose();
-      phone.dispose();
-      city.dispose();
     }
   }
 
@@ -610,6 +534,80 @@ class _ProfileInfoRow extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _ProfileEditDialog extends StatefulWidget {
+  const _ProfileEditDialog({
+    required this.name,
+    required this.phone,
+    required this.city,
+  });
+
+  final String name;
+  final String phone;
+  final String city;
+
+  @override
+  State<_ProfileEditDialog> createState() => _ProfileEditDialogState();
+}
+
+class _ProfileEditDialogState extends State<_ProfileEditDialog> {
+  late final _name = TextEditingController(text: widget.name);
+  late final _phone = TextEditingController(text: widget.phone);
+  late final _city = TextEditingController(text: widget.city);
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _phone.dispose();
+    _city.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Modifica profilo'),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: _name,
+              textCapitalization: TextCapitalization.words,
+              decoration: const InputDecoration(labelText: 'Nome completo'),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _phone,
+              keyboardType: TextInputType.phone,
+              decoration: const InputDecoration(labelText: 'Telefono'),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _city,
+              textCapitalization: TextCapitalization.words,
+              decoration: const InputDecoration(labelText: 'Città'),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Annulla'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.of(context).pop({
+            'display_name': _name.text.trim(),
+            'phone': _phone.text.trim(),
+            'city': _city.text.trim(),
+          }),
+          child: const Text('Salva'),
+        ),
+      ],
     );
   }
 }

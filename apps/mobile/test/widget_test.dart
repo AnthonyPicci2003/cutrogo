@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:cutrogo_mobile/src/app.dart';
 import 'package:cutrogo_mobile/src/screens/auth_screen.dart';
 import 'package:cutrogo_mobile/src/screens/home_screen.dart';
+import 'package:cutrogo_mobile/src/widgets/business_account_request_dialog.dart';
 
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
@@ -118,5 +119,37 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Nome attività o associazione'), findsOneWidget);
+  });
+
+  testWidgets('business account dialog keeps its controller through closing', (
+    tester,
+  ) async {
+    String? submittedName;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: TextButton(
+              onPressed: () async {
+                submittedName = await showDialog<String>(
+                  context: context,
+                  builder: (_) => const BusinessAccountRequestDialog(),
+                );
+              },
+              child: const Text('Apri richiesta'),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('Apri richiesta'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'Bottega di Cutro');
+    await tester.tap(find.text('Invia richiesta'));
+    await tester.pumpAndSettle();
+
+    expect(submittedName, 'Bottega di Cutro');
+    expect(tester.takeException(), isNull);
   });
 }
