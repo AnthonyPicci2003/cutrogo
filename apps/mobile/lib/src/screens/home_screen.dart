@@ -1,5 +1,5 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../data/content_repository.dart';
 import '../theme/app_theme.dart';
@@ -12,7 +12,6 @@ class HomeScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final repository = contentRepository;
-    final colors = Theme.of(context).colorScheme;
     final themeController = AppThemeController.of(context);
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
@@ -41,113 +40,236 @@ class HomeScreen extends StatelessWidget {
           const SizedBox(width: 4),
         ],
       ),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 24, 20, 32),
+      body: _HomeContent(repository: repository),
+    );
+  }
+}
+
+class _HomeContent extends StatefulWidget {
+  const _HomeContent({required this.repository});
+
+  final ContentRepository? repository;
+
+  @override
+  State<_HomeContent> createState() => _HomeContentState();
+}
+
+class _HomeContentState extends State<_HomeContent> {
+  Future<List<Map<String, dynamic>>>? _eventsFuture;
+  Future<List<Map<String, dynamic>>>? _businessesFuture;
+  Future<List<Map<String, dynamic>>>? _placesFuture;
+  Future<List<Map<String, dynamic>>>? _servicesFuture;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadFutures();
+  }
+
+  void _loadFutures() {
+    final repository = widget.repository;
+    if (repository == null) return;
+    _eventsFuture = repository.listEvents();
+    _businessesFuture = repository.listBusinesses();
+    _placesFuture = repository.listPlaces();
+    _servicesFuture = repository.listServices();
+  }
+
+  Future<void> _refresh() async {
+    setState(_loadFutures);
+    final futures = [
+      _eventsFuture,
+      _businessesFuture,
+      _placesFuture,
+      _servicesFuture,
+    ].whereType<Future<List<Map<String, dynamic>>>>();
+    try {
+      await Future.wait(futures);
+    } catch (_) {
+      // Each section renders its own error state; refresh should still finish.
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final repository = widget.repository;
+    final colors = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
+    return RefreshIndicator(
+      onRefresh: _refresh,
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(20, 20, 20, 32),
         children: [
-          Text(
-            'Questo mese a',
-            style: Theme.of(
-              context,
-            ).textTheme.titleMedium?.copyWith(color: colors.primary),
-          ),
-          const SizedBox(height: 4),
-          Text('Cutro', style: Theme.of(context).textTheme.displayMedium),
-          const SizedBox(height: 8),
-          Text(
-            'Eventi, attività e luoghi da vivere ogni giorno.',
-            style: Theme.of(
-              context,
-            ).textTheme.bodyLarge?.copyWith(color: colors.onSurfaceVariant),
-          ),
-          const SizedBox(height: 22),
-          AppPanel(
-            tint: isDark
-                ? colors.surfaceContainerHigh
-                : const Color(0xFFFFF8E8),
-            padding: const EdgeInsets.all(20),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Icon(
-                      Icons.event_available_outlined,
-                      color: colors.secondary,
-                    ),
-                    const SizedBox(width: 8),
-                    Text(
-                      'Vita del territorio',
-                      style: Theme.of(
-                        context,
-                      ).textTheme.labelLarge?.copyWith(color: colors.primary),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                Text(
-                  'C’è sempre un buon motivo per uscire.',
-                  style: Theme.of(context).textTheme.headlineSmall,
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  'Scopri gli appuntamenti in programma e organizza la tua giornata.',
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: colors.onSurfaceVariant,
-                  ),
-                ),
-                const SizedBox(height: 18),
-                FilledButton.icon(
-                  onPressed: () => context.go('/events'),
-                  icon: const Icon(Icons.event_outlined, size: 18),
-                  label: const Text('Scopri gli eventi'),
-                ),
-              ],
-            ),
-          ),
+          _HomeHero(colors: colors),
+          const SizedBox(height: 20),
+          const _ExploreGrid(),
           if (repository == null) ...[
-            const SizedBox(height: 14),
+            const SizedBox(height: 20),
             const _BackendNotice(),
           ],
-          const SizedBox(height: 26),
-          Text('Esplora', style: Theme.of(context).textTheme.titleLarge),
-          const SizedBox(height: 12),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              _QuickLink(
-                icon: Icons.storefront_outlined,
-                label: 'Attività',
-                route: '/businesses',
-                category: BadgeCategory.activities,
-              ),
-              _QuickLink(
-                icon: Icons.event_outlined,
-                label: 'Eventi',
-                route: '/events',
-              ),
-              _QuickLink(
-                icon: Icons.place_outlined,
-                label: 'Luoghi',
-                route: '/discover',
-                category: BadgeCategory.discover,
-              ),
-              _QuickLink(
-                icon: Icons.support_agent_outlined,
-                label: 'Servizi utili',
-                route: '/services',
-              ),
-            ],
-          ),
           const SizedBox(height: 28),
           _SectionHeader(title: 'Prossimi eventi', route: '/events'),
           const SizedBox(height: 12),
-          _HomePreview(repository: repository, events: true),
-          const SizedBox(height: 26),
+          _HomePreview(
+            future: _eventsFuture,
+            kind: _PreviewKind.events,
+            tint: isDark
+                ? colors.surfaceContainerHigh
+                : const Color(0xFFFFF8E8),
+          ),
+          const SizedBox(height: 28),
           _SectionHeader(title: 'Attività locali', route: '/businesses'),
           const SizedBox(height: 12),
-          _HomePreview(repository: repository),
+          _HomePreview(
+            future: _businessesFuture,
+            kind: _PreviewKind.businesses,
+          ),
+          const SizedBox(height: 28),
+          _SectionHeader(title: 'Luoghi da scoprire', route: '/discover'),
+          const SizedBox(height: 12),
+          _HomePreview(future: _placesFuture, kind: _PreviewKind.places),
+          const SizedBox(height: 28),
+          _SectionHeader(title: 'Servizi utili', route: '/services'),
+          const SizedBox(height: 12),
+          _HomePreview(future: _servicesFuture, kind: _PreviewKind.services),
         ],
+      ),
+    );
+  }
+}
+
+class _HomeHero extends StatelessWidget {
+  const _HomeHero({required this.colors});
+
+  final ColorScheme colors;
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    return AppPanel(
+      tint: colors.primary.withValues(alpha: .08),
+      padding: const EdgeInsets.all(20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Il territorio, più vicino.',
+            style: textTheme.labelLarge?.copyWith(color: colors.primary),
+          ),
+          const SizedBox(height: 8),
+          Text('Scopri Cutro', style: textTheme.displaySmall),
+          const SizedBox(height: 8),
+          Text(
+            'Eventi, attività, luoghi e servizi utili per vivere ogni giorno la comunità.',
+            style: textTheme.bodyLarge?.copyWith(
+              color: colors.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: 18),
+          FilledButton.icon(
+            onPressed: () => context.go('/discover'),
+            icon: const Icon(Icons.explore_outlined, size: 18),
+            label: const Text('Inizia a esplorare'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ExploreGrid extends StatelessWidget {
+  const _ExploreGrid();
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('Esplora', style: Theme.of(context).textTheme.titleLarge),
+        const SizedBox(height: 12),
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final columns = constraints.maxWidth >= 520 ? 4 : 2;
+            return GridView.count(
+              crossAxisCount: columns,
+              mainAxisSpacing: 10,
+              crossAxisSpacing: 10,
+              childAspectRatio: columns == 4 ? 1.8 : 1.55,
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              children: const [
+                _ExploreTile(
+                  icon: Icons.storefront_outlined,
+                  label: 'Attività',
+                  route: '/businesses',
+                  category: BadgeCategory.activities,
+                ),
+                _ExploreTile(
+                  icon: Icons.event_outlined,
+                  label: 'Eventi',
+                  route: '/events',
+                ),
+                _ExploreTile(
+                  icon: Icons.place_outlined,
+                  label: 'Luoghi',
+                  route: '/discover',
+                  category: BadgeCategory.discover,
+                ),
+                _ExploreTile(
+                  icon: Icons.support_agent_outlined,
+                  label: 'Servizi utili',
+                  route: '/services',
+                  category: BadgeCategory.services,
+                ),
+              ],
+            );
+          },
+        ),
+      ],
+    );
+  }
+}
+
+class _ExploreTile extends StatelessWidget {
+  const _ExploreTile({
+    required this.icon,
+    required this.label,
+    required this.route,
+    this.category,
+  });
+
+  final IconData icon;
+  final String label;
+  final String route;
+  final BadgeCategory? category;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Semantics(
+      button: true,
+      label: 'Esplora $label',
+      child: OutlinedButton(
+        onPressed: () => context.go(route),
+        style: OutlinedButton.styleFrom(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+          alignment: Alignment.centerLeft,
+        ),
+        child: Row(
+          children: [
+            category == null
+                ? Icon(icon, size: 22, color: colors.primary)
+                : SectionBadgeIcon(
+                    category: category!,
+                    fallbackIcon: icon,
+                    size: 22,
+                  ),
+            const SizedBox(width: 8),
+            Expanded(child: Text(label, maxLines: 2)),
+          ],
+        ),
       ),
     );
   }
@@ -177,33 +299,6 @@ class _BackendNotice extends StatelessWidget {
   }
 }
 
-class _QuickLink extends StatelessWidget {
-  const _QuickLink({
-    required this.icon,
-    required this.label,
-    required this.route,
-    this.category,
-  });
-
-  final IconData icon;
-  final String label;
-  final String route;
-  final BadgeCategory? category;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    return ActionChip(
-      avatar: category == null
-          ? Icon(icon, size: 18, color: colors.primary)
-          : SectionBadgeIcon(category: category!, fallbackIcon: icon, size: 20),
-      label: Text(label),
-      onPressed: () => context.go(route),
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-    );
-  }
-}
-
 class _SectionHeader extends StatelessWidget {
   const _SectionHeader({required this.title, required this.route});
 
@@ -227,15 +322,18 @@ class _SectionHeader extends StatelessWidget {
   }
 }
 
-class _HomePreview extends StatelessWidget {
-  const _HomePreview({required this.repository, this.events = false});
+enum _PreviewKind { events, businesses, places, services }
 
-  final ContentRepository? repository;
-  final bool events;
+class _HomePreview extends StatelessWidget {
+  const _HomePreview({required this.future, required this.kind, this.tint});
+
+  final Future<List<Map<String, dynamic>>>? future;
+  final _PreviewKind kind;
+  final Color? tint;
 
   @override
   Widget build(BuildContext context) {
-    if (repository == null) {
+    if (future == null) {
       return AppPanel(
         padding: const EdgeInsets.all(16),
         child: Text(
@@ -246,14 +344,23 @@ class _HomePreview extends StatelessWidget {
     }
 
     return FutureBuilder<List<Map<String, dynamic>>>(
-      future: events ? repository!.listEvents() : repository!.listBusinesses(),
+      future: future,
       builder: (context, snapshot) {
         if (snapshot.hasError) {
           return AppPanel(
             padding: const EdgeInsets.all(16),
-            child: Text(
-              'Impossibile caricare i contenuti.',
-              style: Theme.of(context).textTheme.bodyMedium,
+            tint: tint,
+            child: Row(
+              children: [
+                const Icon(Icons.cloud_off_outlined),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    'Impossibile caricare questa sezione. Riprova con il gesto di aggiornamento.',
+                    style: Theme.of(context).textTheme.bodyMedium,
+                  ),
+                ),
+              ],
             ),
           );
         }
@@ -267,6 +374,7 @@ class _HomePreview extends StatelessWidget {
         if (items.isEmpty) {
           return AppPanel(
             padding: const EdgeInsets.all(16),
+            tint: tint,
             child: Text(
               'Nessun contenuto pubblicato al momento.',
               style: Theme.of(context).textTheme.bodyMedium,
@@ -275,7 +383,7 @@ class _HomePreview extends StatelessWidget {
         }
         return Column(
           children: items
-              .map((item) => _PreviewCard(item: item, events: events))
+              .map((item) => _PreviewCard(item: item, kind: kind, tint: tint))
               .toList(),
         );
       },
@@ -284,51 +392,87 @@ class _HomePreview extends StatelessWidget {
 }
 
 class _PreviewCard extends StatelessWidget {
-  const _PreviewCard({required this.item, required this.events});
+  const _PreviewCard({required this.item, required this.kind, this.tint});
 
   final Map<String, dynamic> item;
-  final bool events;
+  final _PreviewKind kind;
+  final Color? tint;
+
+  String get _routeKind => switch (kind) {
+    _PreviewKind.events => 'events',
+    _PreviewKind.businesses => 'businesses',
+    _PreviewKind.places => 'places',
+    _PreviewKind.services => 'services',
+  };
 
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    final name = (events ? item['title'] : item['name'])?.toString() ?? '';
+    final isEvent = kind == _PreviewKind.events;
+    final isService = kind == _PreviewKind.services;
+    final name =
+        (isEvent
+                ? item['title']
+                : isService
+                ? item['title']
+                : item['name'])
+            ?.toString() ??
+        '';
     final id = item['id']?.toString() ?? '';
     final subtitle =
-        (events ? item['summary'] : item['short_description'])?.toString() ??
+        (isEvent
+                ? item['summary']
+                : isService
+                ? item['category']
+                : item['short_description'] ?? item['description'])
+            ?.toString() ??
         item['address']?.toString() ??
         '';
-    final startsAt = events
+    final startsAt = isEvent
         ? DateTime.tryParse(item['starts_at']?.toString() ?? '')?.toLocal()
         : null;
 
-    return AppPanel(
-      margin: const EdgeInsets.only(bottom: 10),
-      padding: EdgeInsets.zero,
-      child: ListTile(
-        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-        leading: startsAt == null
-            ? CircleAvatar(
-                backgroundColor: colors.primary.withValues(alpha: .1),
-                child: Icon(
-                  events ? Icons.event_outlined : Icons.storefront_outlined,
-                  color: colors.primary,
-                ),
-              )
-            : _EventDate(date: startsAt),
-        title: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis),
-        subtitle: Text(
-          [
-            if (subtitle.isNotEmpty) subtitle,
-            if (events && item['venue_name'] != null)
-              item['venue_name'].toString(),
-          ].join(' · '),
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
+    return Semantics(
+      button: true,
+      label: 'Apri $name',
+      child: AppPanel(
+        margin: const EdgeInsets.only(bottom: 10),
+        padding: EdgeInsets.zero,
+        tint: tint,
+        child: ListTile(
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: 14,
+            vertical: 6,
+          ),
+          leading: startsAt == null
+              ? CircleAvatar(
+                  backgroundColor: colors.primary.withValues(alpha: .1),
+                  child: Icon(
+                    isService
+                        ? Icons.support_agent_outlined
+                        : kind == _PreviewKind.places
+                        ? Icons.place_outlined
+                        : kind == _PreviewKind.businesses
+                        ? Icons.storefront_outlined
+                        : Icons.event_outlined,
+                    color: colors.primary,
+                  ),
+                )
+              : _EventDate(date: startsAt),
+          title: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis),
+          subtitle: Text(
+            [
+              if (subtitle.isNotEmpty) subtitle,
+              if (isEvent && item['venue_name'] != null)
+                item['venue_name'].toString(),
+              if (isService && item['phone'] != null) item['phone'].toString(),
+            ].join(' · '),
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+          ),
+          trailing: Icon(Icons.chevron_right, color: colors.primary),
+          onTap: () => context.push('/detail/$_routeKind/$id'),
         ),
-        trailing: Icon(Icons.chevron_right, color: colors.primary),
-        onTap: () =>
-            context.push('/detail/${events ? 'events' : 'businesses'}/$id'),
       ),
     );
   }
