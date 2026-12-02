@@ -96,8 +96,9 @@ class _RootNavigationGuardState extends State<RootNavigationGuard> {
 
   @override
   Widget build(BuildContext context) {
+    final canPop = context.canPop();
     return PopScope<Object?>(
-      canPop: false,
+      canPop: canPop,
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) unawaited(_handleBack());
       },

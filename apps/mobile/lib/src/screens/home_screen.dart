@@ -194,32 +194,36 @@ class _ExploreGrid extends StatelessWidget {
             final columns = constraints.maxWidth >= 520 ? 4 : 2;
             return GridView.count(
               crossAxisCount: columns,
-              mainAxisSpacing: 10,
-              crossAxisSpacing: 10,
-              childAspectRatio: columns == 4 ? 1.8 : 1.55,
+              mainAxisSpacing: 12,
+              crossAxisSpacing: 12,
+              mainAxisExtent: columns == 4 ? 132 : 120,
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
               children: const [
                 _ExploreTile(
                   icon: Icons.storefront_outlined,
                   label: 'Attività',
+                  subtitle: 'Botteghe e locali',
                   route: '/businesses',
                   category: BadgeCategory.activities,
                 ),
                 _ExploreTile(
                   icon: Icons.event_outlined,
                   label: 'Eventi',
+                  subtitle: 'Agenda del territorio',
                   route: '/events',
                 ),
                 _ExploreTile(
                   icon: Icons.place_outlined,
                   label: 'Luoghi',
+                  subtitle: 'Luoghi da vivere',
                   route: '/discover',
                   category: BadgeCategory.discover,
                 ),
                 _ExploreTile(
                   icon: Icons.support_agent_outlined,
                   label: 'Servizi utili',
+                  subtitle: 'Info e numeri locali',
                   route: '/services',
                   category: BadgeCategory.services,
                 ),
@@ -236,44 +240,88 @@ class _ExploreTile extends StatelessWidget {
   const _ExploreTile({
     required this.icon,
     required this.label,
+    required this.subtitle,
     required this.route,
     this.category,
   });
 
   final IconData icon;
   final String label;
+  final String subtitle;
   final String route;
   final BadgeCategory? category;
 
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
+    final accent = switch (route) {
+      '/events' => colors.secondary,
+      '/discover' => colors.tertiary,
+      _ => colors.primary,
+    };
     return Semantics(
       button: true,
       label: 'Esplora $label',
-      child: OutlinedButton(
-        onPressed: () => context.go(route),
-        style: OutlinedButton.styleFrom(
-          backgroundColor: colors.surface,
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-          alignment: Alignment.centerLeft,
-          side: BorderSide(color: colors.outlineVariant),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(14),
-          ),
-        ),
-        child: Row(
-          children: [
-            category == null
-                ? Icon(icon, size: 22, color: colors.primary)
-                : SectionBadgeIcon(
-                    category: category!,
-                    fallbackIcon: icon,
-                    size: 22,
+      child: AppPanel(
+        tint: accent.withValues(alpha: .1),
+        child: InkWell(
+          onTap: () => context.go(route),
+          borderRadius: BorderRadius.circular(18),
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      width: 40,
+                      height: 40,
+                      decoration: BoxDecoration(
+                        color: accent.withValues(alpha: .14),
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: Center(
+                        child: category == null
+                            ? Icon(icon, size: 21, color: accent)
+                            : SectionBadgeIcon(
+                                category: category!,
+                                fallbackIcon: icon,
+                                size: 21,
+                              ),
+                      ),
+                    ),
+                    const Spacer(),
+                    Icon(
+                      Icons.arrow_outward_rounded,
+                      size: 17,
+                      color: colors.onSurfaceVariant,
+                    ),
+                  ],
+                ),
+                const Spacer(),
+                Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
                   ),
-            const SizedBox(width: 8),
-            Expanded(child: Text(label, maxLines: 2)),
-          ],
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  subtitle,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                    color: colors.onSurfaceVariant,
+                    fontSize: 11,
+                  ),
+                ),
+              ],
+            ),
+          ),
         ),
       ),
     );

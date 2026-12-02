@@ -1,9 +1,11 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:cutrogo_mobile/src/app.dart';
 import 'package:cutrogo_mobile/src/screens/auth_screen.dart';
+import 'package:cutrogo_mobile/src/screens/home_screen.dart';
 
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
@@ -38,6 +40,25 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Scopri Cutro'), findsOneWidget);
+  });
+
+  testWidgets('device back from a home detail returns without exit prompt', (
+    tester,
+  ) async {
+    await tester.pumpWidget(const CutroGoApp());
+    await tester.pumpAndSettle();
+
+    final router = GoRouter.of(tester.element(find.byType(HomeScreen)));
+    router.push('/detail/businesses/test-id');
+    await tester.pumpAndSettle();
+    expect(find.text('Dettaglio'), findsOneWidget);
+
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+
+    expect(find.text('Scopri Cutro'), findsOneWidget);
+    expect(find.text('Vuoi uscire da CutroGo?'), findsNothing);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('profile route has a matching navigation destination', (
