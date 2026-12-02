@@ -111,24 +111,80 @@ async function DashboardStats() {
 
   return (
     <section className="stats-grid">
-      {collections.map((item, index) => (
-        <Link className="stat-card panel" href={item.href} key={item.table}>
-          <span className="stat-label">{item.title}</span>
-          <strong>{Object.values(stats[index]).reduce((sum, count) => sum + count, 0)}</strong>
-          <span className="muted tiny">record nel catalogo</span>
-          <span className="muted tiny">
-            {stats[index].published ?? 0} pubblicati · {stats[index].draft ?? 0} bozze · {stats[index].archived ?? 0} archiviati
-            {item.hasPending ? ` · ${stats[index].pending ?? 0} in revisione` : ""}
+      {collections.map((item, index) => {
+        const collectionStats = stats[index];
+        const total = Object.values(collectionStats).reduce(
+          (sum, count) => sum + count,
+          0,
+        );
+        const breakdown = [
+          { key: "published", label: "Pubblicati", count: collectionStats.published ?? 0 },
+          { key: "draft", label: "Bozze", count: collectionStats.draft ?? 0 },
+          { key: "archived", label: "Archiviati", count: collectionStats.archived ?? 0 },
+          ...(item.hasPending
+            ? [{ key: "pending", label: "In revisione", count: collectionStats.pending ?? 0 }]
+            : []),
+        ];
+
+        return (
+          <Link
+            className={`stat-card panel stat-card-${item.table}`}
+            href={item.href}
+            key={item.table}
+          >
+            <span className="stat-card-header">
+              <span className="stat-label">{item.title}</span>
+              <span className="stat-card-icon" aria-hidden="true">
+                <svg viewBox="0 0 20 20">
+                  <path d="M6 14 14 6M6 6h8v8" />
+                </svg>
+              </span>
+            </span>
+            <span className="stat-card-total">
+              <strong>{total}</strong>
+              <span>record complessivi</span>
+            </span>
+            <span className="stat-card-breakdown">
+              {breakdown.map((status) => (
+                <span className="stat-breakdown-item" key={status.key}>
+                  <span
+                    className={`status-dot status-dot-${status.key}`}
+                    aria-hidden="true"
+                  />
+                  <span className="stat-breakdown-label">{status.label}</span>
+                  <strong>{status.count}</strong>
+                </span>
+              ))}
+            </span>
+            <span className="stat-card-footer">
+              <span>
+                <strong>{reviewCounts[index]}</strong> da verificare
+              </span>
+              <span aria-hidden="true">→</span>
+            </span>
+          </Link>
+        );
+      })}
+      <Link className="stat-card panel stat-highlight" href="/requests">
+        <span className="stat-card-header">
+          <span className="stat-label">Richieste in revisione</span>
+          <span className="stat-card-icon" aria-hidden="true">
+            <svg viewBox="0 0 20 20">
+              <path d="M10 3v7l4 2M18 10a8 8 0 1 1-2.34-5.66" />
+            </svg>
           </span>
-          <span className="muted tiny">
-            {reviewCounts[index]} da verificare
-          </span>
-        </Link>
-      ))}
-      <Link className="stat-card stat-highlight" href="/requests">
-        <span className="stat-label">Richieste in revisione</span>
-        <strong>{requests.count ?? 0}</strong>
-        <span className="tiny">Verifica richieste attività</span>
+        </span>
+        <span className="stat-card-total">
+          <strong>{requests.count ?? 0}</strong>
+          <span>richieste da valutare</span>
+        </span>
+        <span className="stat-card-breakdown stat-card-note">
+          Controlla le richieste di accesso per le attività locali.
+        </span>
+        <span className="stat-card-footer">
+          <span>Gestisci le richieste</span>
+          <span aria-hidden="true">→</span>
+        </span>
       </Link>
     </section>
   );
