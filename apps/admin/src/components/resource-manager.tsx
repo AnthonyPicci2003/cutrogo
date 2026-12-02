@@ -32,6 +32,70 @@ const uploadBuckets: Partial<Record<ResourceName, string>> = {
   services: "service-media",
 };
 
+type EditorSection = {
+  title: string;
+  description: string;
+  fields: readonly string[];
+  columns: 2 | 3;
+  includeCategories?: boolean;
+};
+
+const editorSections: Record<"businesses" | "events", readonly EditorSection[]> = {
+  businesses: [
+    {
+      title: "Informazioni principali",
+      description: "Dai un nome chiaro alla scheda e collegala al comune e alla categoria corretti.",
+      fields: ["name", "municipality_id", "category_id"],
+      columns: 3,
+    },
+    {
+      title: "Presentazione",
+      description: "Descrivi in modo semplice cosa offre l’attività.",
+      fields: ["short_description", "description"],
+      columns: 2,
+    },
+    {
+      title: "Sede e contatti",
+      description: "Aggiungi i riferimenti utili per raggiungere e contattare l’attività.",
+      fields: ["address", "phone", "email", "website_url", "whatsapp_number"],
+      columns: 3,
+    },
+    {
+      title: "Logo e pubblicazione",
+      description: "Scegli un’immagine riconoscibile e imposta lo stato della scheda.",
+      fields: ["logo_path", "status"],
+      columns: 2,
+    },
+  ],
+  events: [
+    {
+      title: "Informazioni evento",
+      description: "Inserisci il titolo, il comune e una descrizione chiara dell’iniziativa.",
+      fields: ["title", "municipality_id", "summary", "description"],
+      columns: 2,
+      includeCategories: true,
+    },
+    {
+      title: "Data e luogo",
+      description: "Indica quando si svolge l’evento e come raggiungere la sede.",
+      fields: ["starts_at", "ends_at", "venue_name", "address"],
+      columns: 2,
+    },
+    {
+      title: "Organizzazione e costi",
+      description: "Aggiungi un referente e le informazioni per partecipare.",
+      fields: ["organizer_name", "contact_url", "price_label"],
+      columns: 3,
+    },
+    {
+      title: "Locandina e pubblicazione",
+      description: "Completa la scheda con l’immagine e lo stato di visibilità.",
+      fields: ["cover_path", "status"],
+      columns: 2,
+    },
+  ],
+};
+
 function createUploadId() {
   if (typeof crypto.randomUUID === "function") {
     return crypto.randomUUID();
@@ -115,6 +179,11 @@ export function ResourceManager({
     managedResource === "businesses" ||
     managedResource === "business-hours" ||
     isEventList;
+  const activeEditorSections =
+    managedResource === "businesses" || managedResource === "events"
+      ? editorSections[managedResource]
+      : null;
+  const isEditor = activeEditorSections !== null;
   const currentRecords = isBusinessHours ? loadedBusinessHours : loadedRecords;
   const businessNames = new Map(
     (options.businesses ?? []).map((business) => [
@@ -382,6 +451,50 @@ export function ResourceManager({
     setMessageIsError(false);
   }
 
+  function isRequiredField(field: ResourceField) {
+    return (
+      field.required ||
+      (resource === "services" &&
+        values.status === "published" &&
+        (field.name === "source_url" || field.name === "verified_at")) ||
+      (isBusinessHours &&
+        values.is_closed !== "true" &&
+        (field.name === "opens_at" || field.name === "closes_at"))
+    );
+  }
+
+  function renderEditorField(field: ResourceField) {
+    if (field.hidden) return null;
+    return (
+      <div
+        className={`resource-form-field${field.kind === "textarea" || field.kind === "address" ? " resource-form-field-wide" : ""}`}
+        key={field.name}
+      >
+        <ResourceInput
+          field={field}
+          options={options}
+          value={values[field.name] ?? ""}
+          latitude={values.latitude ?? ""}
+          longitude={values.longitude ?? ""}
+          disabled={pending}
+          required={isRequiredField(field)}
+          recordId={editing?.id ? String(editing.id) : null}
+          onChange={(value) =>
+            setValues((current) => ({ ...current, [field.name]: value }))
+          }
+          onCoordinatesChange={(latitude, longitude) =>
+            setValues((current) => ({
+              ...current,
+              latitude,
+              longitude,
+            }))
+          }
+          onUpload={(file) => uploadImage(field, file)}
+        />
+      </div>
+    );
+  }
+
   return (
     <>
       {isBusinessManager && (
@@ -405,111 +518,145 @@ export function ResourceManager({
         </div>
       )}
       <div className={`resource-grid${isWideForm ? " resource-grid-wide" : ""}`}>
-      <form
-        className={`panel resource-form${isWideForm ? " resource-form-horizontal" : ""}`}
-        onSubmit={handleSave}
-      >
-        <div>
-          <p className="eyebrow">
-            {editing
-              ? "Modifica"
-              : isBusinessHours
-                ? "Nuovi orari"
-                : isEventList
-                  ? "Nuovo evento"
-                  : isBusinessManager
-                    ? "Nuova attività"
-                    : "Nuovo record"}
-          </p>
-          <h2>
-            {editing
-              ? "Aggiorna scheda"
-              : isBusinessHours
-                ? "Aggiungi orario"
-                : isEventList
-                  ? "Crea evento"
-                  : isBusinessManager
-                    ? "Crea attività"
-                    : "Crea scheda"}
-          </h2>
-        </div>
-        {fields.map((field) => (
-          <ResourceInput
-            field={field}
-            key={field.name}
-            options={options}
-            value={values[field.name] ?? ""}
-            latitude={values.latitude ?? ""}
-            longitude={values.longitude ?? ""}
-            disabled={pending}
-            required={
-              field.required ||
-              (resource === "services" &&
-                values.status === "published" &&
-                (field.name === "source_url" || field.name === "verified_at")) ||
-              (isBusinessHours &&
-                values.is_closed !== "true" &&
-                (field.name === "opens_at" || field.name === "closes_at"))
-            }
-            recordId={editing?.id ? String(editing.id) : null}
-            onChange={(value) =>
-              setValues((current) => ({ ...current, [field.name]: value }))
-            }
-            onCoordinatesChange={(latitude, longitude) =>
-              setValues((current) => ({
-                ...current,
-                latitude,
-                longitude,
-              }))
-            }
-            onUpload={(file) => uploadImage(field, file)}
-          />
-        ))}
-        {isEventList && (
-          <fieldset className="field category-fieldset">
-            <legend>Categorie</legend>
-            <div className="category-checkbox-grid">
-              {(options["event-categories"] ?? []).map((category) => (
-                <label className="checkbox-option" key={category.value}>
-                  <input
-                    checked={eventCategoryIds.includes(category.value)}
-                    disabled={pending}
-                    onChange={(event) =>
-                      setEventCategoryIds((current) =>
-                        event.currentTarget.checked
-                          ? [...current, category.value]
-                          : current.filter((value) => value !== category.value),
-                      )
-                    }
-                    type="checkbox"
-                  />
-                  <span>{category.label}</span>
-                </label>
+        <form
+          className={`panel resource-form${isWideForm ? " resource-form-horizontal" : ""}${isEditor ? " resource-form-editor" : ""}`}
+          onSubmit={handleSave}
+        >
+          <div className="resource-form-heading">
+            <p className="eyebrow">
+              {editing
+                ? "Modifica"
+                : isBusinessHours
+                  ? "Nuovi orari"
+                  : isEventList
+                    ? "Nuovo evento"
+                    : isBusinessManager
+                      ? "Nuova attività"
+                      : "Nuovo record"}
+            </p>
+            <h2>
+              {editing
+                ? "Aggiorna scheda"
+                : isBusinessHours
+                  ? "Aggiungi orario"
+                  : isEventList
+                    ? "Crea evento"
+                    : isBusinessManager
+                      ? "Crea attività"
+                      : "Crea scheda"}
+            </h2>
+            {isEditor && (
+              <p className="muted">
+                {isEventList
+                  ? "Organizza i dettagli in pochi passaggi. I campi contrassegnati con * sono obbligatori."
+                  : "Compila i dati essenziali della scheda. I campi contrassegnati con * sono obbligatori."}
+              </p>
+            )}
+          </div>
+          {activeEditorSections ? (
+            <div className="resource-form-sections">
+              {activeEditorSections.map((section, index) => (
+                <section className="resource-form-section" key={section.title}>
+                  <div className="resource-form-section-heading">
+                    <span className="resource-form-step">
+                      {String(index + 1).padStart(2, "0")}
+                    </span>
+                    <div>
+                      <h3>{section.title}</h3>
+                      <p className="muted">{section.description}</p>
+                    </div>
+                  </div>
+                  <div
+                    className={`resource-fields-grid resource-fields-${section.columns === 2 ? "two" : "three"}`}
+                  >
+                    {fields
+                      .filter((field) => section.fields.includes(field.name))
+                      .map(renderEditorField)}
+                  </div>
+                  {section.includeCategories && (
+                    <fieldset className="field category-fieldset editor-category-fieldset">
+                      <legend>Categorie</legend>
+                      <div className="category-checkbox-grid">
+                        {(options["event-categories"] ?? []).map((category) => (
+                          <label className="checkbox-option" key={category.value}>
+                            <input
+                              checked={eventCategoryIds.includes(category.value)}
+                              disabled={pending}
+                              onChange={(event) =>
+                                setEventCategoryIds((current) =>
+                                  event.currentTarget.checked
+                                    ? [...current, category.value]
+                                    : current.filter((value) => value !== category.value),
+                                )
+                              }
+                              type="checkbox"
+                            />
+                            <span>{category.label}</span>
+                          </label>
+                        ))}
+                      </div>
+                    </fieldset>
+                  )}
+                </section>
               ))}
             </div>
-          </fieldset>
-        )}
-        {message && (
-          <p className={messageIsError ? "alert alert-error" : "alert"}>
-            {message}
-          </p>
-        )}
-        <div className="request-actions">
-          <button className="button button-primary" disabled={pending} type="submit">
-            {pending ? "Salvataggio…" : "Salva"}
-          </button>
-          {editing && (
-            <button
-              className="button button-secondary"
-              disabled={pending}
-              onClick={startCreate}
-              type="button"
-            >
-              Annulla
-            </button>
+          ) : (
+            fields.map((field) => {
+              return (
+                <ResourceInput
+                  field={field}
+                  key={field.name}
+                  options={options}
+                  value={values[field.name] ?? ""}
+                  latitude={values.latitude ?? ""}
+                  longitude={values.longitude ?? ""}
+                  disabled={pending}
+                  required={isRequiredField(field)}
+                  recordId={editing?.id ? String(editing.id) : null}
+                  onChange={(value) =>
+                    setValues((current) => ({ ...current, [field.name]: value }))
+                  }
+                  onCoordinatesChange={(latitude, longitude) =>
+                    setValues((current) => ({
+                      ...current,
+                      latitude,
+                      longitude,
+                    }))
+                  }
+                  onUpload={(file) => uploadImage(field, file)}
+                />
+              );
+            })
           )}
-        </div>
-      </form>
+          {message && (
+            <p className={`${messageIsError ? "alert alert-error" : "alert"} resource-form-message`}>
+              {message}
+            </p>
+          )}
+          <div className={`request-actions${isEditor ? " resource-form-actions" : ""}`}>
+            <button className="button button-primary" disabled={pending} type="submit">
+              {pending
+                ? "Salvataggio…"
+                : editing
+                  ? "Salva modifiche"
+                  : isEventList
+                    ? "Crea evento"
+                    : isBusinessManager
+                      ? "Crea attività"
+                      : "Salva"}
+            </button>
+            {editing && (
+              <button
+                className="button button-secondary"
+                disabled={pending}
+                onClick={startCreate}
+                type="button"
+              >
+                Annulla
+              </button>
+            )}
+          </div>
+        </form>
 
       <section className="panel resource-list">
         <div className="resource-list-header">
@@ -854,6 +1001,17 @@ function ResourceInput({
     );
   }
 
+  const fieldLabel = (
+    <span>
+      {field.label}
+      {required && (
+        <span aria-hidden="true" className="required-marker">
+          {" "}*
+        </span>
+      )}
+    </span>
+  );
+
   if (field.kind === "select") {
     const choices =
       field.options ??
@@ -861,7 +1019,7 @@ function ResourceInput({
       [];
     return (
       <label className="field">
-        {field.label}
+        {fieldLabel}
         <select
           disabled={disabled}
           onChange={(event) => onChange(event.currentTarget.value)}
@@ -882,7 +1040,7 @@ function ResourceInput({
   if (field.kind === "textarea") {
     return (
       <label className="field">
-        {field.label}
+        {fieldLabel}
         <textarea
           disabled={disabled}
           onChange={(event) => onChange(event.currentTarget.value)}
@@ -895,7 +1053,7 @@ function ResourceInput({
 
   return (
     <label className="field">
-      {field.label}
+      {fieldLabel}
       <input
         disabled={disabled}
         onChange={(event) => onChange(event.currentTarget.value)}
