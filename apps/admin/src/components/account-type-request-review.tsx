@@ -50,51 +50,62 @@ export function AccountTypeRequestReview({
   }
 
   return (
-    <div>
+    <div className="review-queue">
       {message && <p className="alert alert-error">{message}</p>}
-      {requests.map((request) => (
-        <article className="panel request-card" key={request.id}>
-          <div>
-            <p className="eyebrow">Richiesta di account attività</p>
-            <h2>{request.businessName}</h2>
-            <p className="muted">
-              {request.displayName || "Utente"} · ID {request.userId} ·{" "}
-              {new Date(request.createdAt).toLocaleDateString("it-IT")}
-            </p>
-          </div>
-          <label className="field">
-            Nota di revisione
-            <textarea
-              maxLength={1000}
-              onChange={(event) =>
-                setReviewNotes((current) => ({
-                  ...current,
-                  [request.id]: event.currentTarget.value,
-                }))
-              }
-              value={reviewNotes[request.id] ?? ""}
-            />
-          </label>
-          <div className="request-actions">
-            <button
-              className="button button-primary"
-              disabled={pending}
-              onClick={() => review(request.id, true)}
-              type="button"
-            >
-              Approva account
-            </button>
-            <button
-              className="button button-danger"
-              disabled={pending || !reviewNotes[request.id]?.trim()}
-              onClick={() => review(request.id, false)}
-              type="button"
-            >
-              Rifiuta
-            </button>
-          </div>
-        </article>
-      ))}
+      <header className="review-queue-heading">
+        <div>
+          <h2>Da esaminare</h2>
+          <p className="muted">Controlla la richiesta e aggiungi una nota in caso di rifiuto.</p>
+        </div>
+        <span className="review-count">
+          {requests.length} {requests.length === 1 ? "richiesta" : "richieste"}
+        </span>
+      </header>
+      <div className="review-cards">
+        {requests.map((request) => (
+          <article className="panel request-card request-card-account" key={request.id}>
+            <div>
+              <p className="eyebrow">Richiesta di account attività</p>
+              <h2>{request.businessName}</h2>
+              <p className="muted">
+                {request.displayName || "Utente"} · ID {request.userId} ·{" "}
+                {new Date(request.createdAt).toLocaleDateString("it-IT")}
+              </p>
+            </div>
+            <label className="field">
+              Nota di revisione
+              <textarea
+                maxLength={1000}
+                onChange={(event) =>
+                  setReviewNotes((current) => ({
+                    ...current,
+                    [request.id]: event.currentTarget.value,
+                  }))
+                }
+                value={reviewNotes[request.id] ?? ""}
+              />
+            </label>
+            <div className="request-actions">
+              <button
+                className="button button-primary"
+                disabled={pending}
+                onClick={() => review(request.id, true)}
+                type="button"
+              >
+                Approva account
+              </button>
+              <button
+                className="button button-danger"
+                disabled={pending || !reviewNotes[request.id]?.trim()}
+                onClick={() => review(request.id, false)}
+                type="button"
+              >
+                Rifiuta
+              </button>
+            </div>
+          </article>
+        ))}
+      </div>
     </div>
   );
 }

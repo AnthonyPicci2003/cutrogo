@@ -30,11 +30,13 @@ type ProfileInfo = {
 
 export default function RequestsPage() {
   return (
-    <Suspense
-      fallback={<section className="panel empty-state">Caricamento richieste…</section>}
-    >
-      <MembershipRequestsContent />
-    </Suspense>
+    <div className="admin-content">
+      <Suspense
+        fallback={<section className="panel empty-state">Caricamento richieste…</section>}
+      >
+        <MembershipRequestsContent />
+      </Suspense>
+    </div>
   );
 }
 

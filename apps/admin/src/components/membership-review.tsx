@@ -80,60 +80,71 @@ export function MembershipReview({
   }
 
   return (
-    <div>
+    <div className="review-queue">
       {errorMessage && <p className="alert alert-error">{errorMessage}</p>}
-      {requests.map((request) => (
-        <article className="panel request-card" key={request.id}>
-          <div>
-            <p className="eyebrow">
-              {request.role === "owner" ? "Titolare" : "Collaboratore"}
-            </p>
-            <h2>{request.business?.name ?? "Attività non disponibile"}</h2>
-            <p className="muted">
-              {request.business?.address ?? "Indirizzo non indicato"}
-              {request.business?.status === "pending" ? " · Nuova scheda" : " · Richiesta di associazione"}
-            </p>
-            <p className="tiny muted">
-              {request.profile?.display_name || "Utente"} · ID {request.userId} ·{" "}
-              {new Date(request.createdAt).toLocaleDateString("it-IT")}
-            </p>
-            <p className="tiny muted">
-              Account: {request.profile?.account_type === "business" ? "Attività/associazione" : "Personale"}
-              {request.profile?.business_name ? ` · Dichiarato: ${request.profile.business_name}` : ""}
-            </p>
-            {request.business && (
+      <header className="review-queue-heading">
+        <div>
+          <h2>Da esaminare</h2>
+          <p className="muted">Controlla i dati prima di approvare o rifiutare.</p>
+        </div>
+        <span className="review-count">
+          {requests.length} {requests.length === 1 ? "richiesta" : "richieste"}
+        </span>
+      </header>
+      <div className="review-cards">
+        {requests.map((request) => (
+          <article className="panel request-card request-card-membership" key={request.id}>
+            <div>
+              <p className="eyebrow">
+                {request.role === "owner" ? "Titolare" : "Collaboratore"}
+              </p>
+              <h2>{request.business?.name ?? "Attività non disponibile"}</h2>
               <p className="muted">
-                {businessContactSummary(request.business)}
+                {request.business?.address ?? "Indirizzo non indicato"}
+                {request.business?.status === "pending" ? " · Nuova scheda" : " · Richiesta di associazione"}
               </p>
-            )}
-            {request.business?.short_description && <p>{request.business.short_description}</p>}
-            {request.business?.description && <p className="muted">{request.business.description}</p>}
-            {request.business?.latitude != null && request.business.longitude != null && (
               <p className="tiny muted">
-                Coordinate: {request.business.latitude}, {request.business.longitude}
+                {request.profile?.display_name || "Utente"} · ID {request.userId} ·{" "}
+                {new Date(request.createdAt).toLocaleDateString("it-IT")}
               </p>
-            )}
-          </div>
-          <div className="request-actions">
-            <button
-              className="button button-primary"
-              disabled={pending || !request.business}
-              onClick={() => review(request.id, true)}
-              type="button"
-            >
-              Approva
-            </button>
-            <button
-              className="button button-danger"
-              disabled={pending}
-              onClick={() => review(request.id, false)}
-              type="button"
-            >
-              Rifiuta
-            </button>
-          </div>
-        </article>
-      ))}
+              <p className="tiny muted">
+                Account: {request.profile?.account_type === "business" ? "Attività/associazione" : "Personale"}
+                {request.profile?.business_name ? ` · Dichiarato: ${request.profile.business_name}` : ""}
+              </p>
+              {request.business && (
+                <p className="muted">
+                  {businessContactSummary(request.business)}
+                </p>
+              )}
+              {request.business?.short_description && <p>{request.business.short_description}</p>}
+              {request.business?.description && <p className="muted">{request.business.description}</p>}
+              {request.business?.latitude != null && request.business.longitude != null && (
+                <p className="tiny muted">
+                  Coordinate: {request.business.latitude}, {request.business.longitude}
+                </p>
+              )}
+            </div>
+            <div className="request-actions">
+              <button
+                className="button button-primary"
+                disabled={pending || !request.business}
+                onClick={() => review(request.id, true)}
+                type="button"
+              >
+                Approva
+              </button>
+              <button
+                className="button button-danger"
+                disabled={pending}
+                onClick={() => review(request.id, false)}
+                type="button"
+              >
+                Rifiuta
+              </button>
+            </div>
+          </article>
+        ))}
+      </div>
     </div>
   );
 }

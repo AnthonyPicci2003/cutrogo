@@ -21,7 +21,11 @@ export default async function UsersPage() {
   const session = await getAdminSession();
   const supabase = await createSupabaseServerClient();
   if (!session || !supabase) {
-    return <section className="panel empty-state">Accedi con un account amministrativo.</section>;
+    return (
+      <div className="admin-content">
+        <section className="panel empty-state">Accedi con un account amministrativo.</section>
+      </div>
+    );
   }
 
   const { data: isSuperAdmin, error: roleError } =
@@ -29,7 +33,7 @@ export default async function UsersPage() {
   if (roleError) throw roleError;
   if (!isSuperAdmin) {
     return (
-      <>
+    <div className="admin-content">
         <header className="page-heading">
           <div>
             <p className="eyebrow">Autorizzazioni</p>
@@ -39,7 +43,7 @@ export default async function UsersPage() {
         <section className="panel empty-state">
           Solo un super admin può assegnare o revocare ruoli globali.
         </section>
-      </>
+      </div>
     );
   }
 
@@ -60,7 +64,7 @@ export default async function UsersPage() {
   }));
 
   return (
-    <>
+    <div className="admin-content">
       <header className="page-heading">
         <div>
           <p className="eyebrow">Autorizzazioni</p>
@@ -71,6 +75,6 @@ export default async function UsersPage() {
         </div>
       </header>
       <RoleManager roles={groupedRoles} />
-    </>
+    </div>
   );
 }

@@ -7,6 +7,7 @@ import { deleteResource, saveResource } from "@/app/actions/resources";
 import { AddressSearchInput } from "@/components/address-search-input";
 import {
   getResourceDefinition,
+  isResourceName,
   labelForStatus,
   type ResourceField,
   type ResourceName,
@@ -40,10 +41,83 @@ type EditorSection = {
   includeCategories?: boolean;
 };
 
-const editorSections: Record<
-  "businesses" | "events" | "places" | "services",
-  readonly EditorSection[]
-> = {
+type ResourceEditorCopy = {
+  eyebrow: string;
+  title: string;
+  description: string;
+  createAction: string;
+  addAction: string;
+  itemLabel: string;
+  itemLabelPlural: string;
+};
+
+const editorCopy: Record<ResourceName, ResourceEditorCopy> = {
+  businesses: {
+    eyebrow: "Nuova attività",
+    title: "Crea attività",
+    description: "Compila i dati essenziali della scheda. I campi contrassegnati con * sono obbligatori.",
+    createAction: "Crea attività",
+    addAction: "Nuova attività",
+    itemLabel: "attività",
+    itemLabelPlural: "attività",
+  },
+  "business-categories": {
+    eyebrow: "Nuova categoria",
+    title: "Crea categoria attività",
+    description: "Definisci il nome, l’ordine e la visibilità della categoria.",
+    createAction: "Crea categoria",
+    addAction: "Nuova categoria",
+    itemLabel: "categoria",
+    itemLabelPlural: "categorie",
+  },
+  events: {
+    eyebrow: "Nuovo evento",
+    title: "Crea evento",
+    description: "Organizza i dettagli in pochi passaggi. I campi contrassegnati con * sono obbligatori.",
+    createAction: "Crea evento",
+    addAction: "Nuovo evento",
+    itemLabel: "evento",
+    itemLabelPlural: "eventi",
+  },
+  "event-categories": {
+    eyebrow: "Nuova categoria",
+    title: "Crea categoria evento",
+    description: "Definisci il nome, l’ordine e la visibilità della categoria.",
+    createAction: "Crea categoria",
+    addAction: "Nuova categoria",
+    itemLabel: "categoria",
+    itemLabelPlural: "categorie",
+  },
+  places: {
+    eyebrow: "Nuovo luogo",
+    title: "Crea luogo",
+    description: "Raccogli in modo chiaro le informazioni necessarie per visitare il luogo.",
+    createAction: "Crea luogo",
+    addAction: "Nuovo luogo",
+    itemLabel: "luogo",
+    itemLabelPlural: "luoghi",
+  },
+  services: {
+    eyebrow: "Nuovo servizio utile",
+    title: "Crea servizio utile",
+    description: "Organizza i riferimenti pratici e le informazioni di verifica del servizio.",
+    createAction: "Crea servizio utile",
+    addAction: "Nuovo servizio utile",
+    itemLabel: "servizio",
+    itemLabelPlural: "servizi",
+  },
+  "business-hours": {
+    eyebrow: "Nuovi orari",
+    title: "Aggiungi orario",
+    description: "Collega un’attività al giorno e agli orari di apertura corretti.",
+    createAction: "Aggiungi orario",
+    addAction: "Nuovo orario",
+    itemLabel: "orario",
+    itemLabelPlural: "orari",
+  },
+};
+
+const editorSections: Record<ResourceName, readonly EditorSection[]> = {
   businesses: [
     {
       title: "Informazioni principali",
@@ -137,6 +211,48 @@ const editorSections: Record<
       columns: 2,
     },
   ],
+  "business-categories": [
+    {
+      title: "Identità della categoria",
+      description: "Scegli un nome chiaro e aggiungi una breve descrizione.",
+      fields: ["name", "description"],
+      columns: 2,
+    },
+    {
+      title: "Ordine e visibilità",
+      description: "Imposta la posizione nell’elenco e scegli se renderla disponibile.",
+      fields: ["sort_order", "is_active"],
+      columns: 2,
+    },
+  ],
+  "event-categories": [
+    {
+      title: "Identità della categoria",
+      description: "Scegli un nome riconoscibile per gli eventi.",
+      fields: ["name"],
+      columns: 2,
+    },
+    {
+      title: "Ordine e visibilità",
+      description: "Imposta la posizione nell’elenco e scegli se renderla disponibile.",
+      fields: ["sort_order", "is_active"],
+      columns: 2,
+    },
+  ],
+  "business-hours": [
+    {
+      title: "Attività e giorno",
+      description: "Seleziona l’attività e il giorno a cui si riferiscono gli orari.",
+      fields: ["business_id", "weekday"],
+      columns: 2,
+    },
+    {
+      title: "Orari di apertura",
+      description: "Indica l’orario di apertura e chiusura oppure segna l’attività come chiusa.",
+      fields: ["opens_at", "closes_at", "is_closed"],
+      columns: 3,
+    },
+  ],
 };
 
 function createUploadId() {
@@ -218,17 +334,11 @@ export function ResourceManager({
   const fields = definition.fields;
   const isEventList = managedResource === "events";
   const isBusinessHours = managedResource === "business-hours";
-  const isPlacesList = managedResource === "places";
-  const isServicesList = managedResource === "services";
-  const activeEditorSections =
-    managedResource === "businesses" ||
-    managedResource === "events" ||
-    managedResource === "places" ||
-    managedResource === "services"
-      ? editorSections[managedResource]
-      : null;
+  const resourceName = isResourceName(managedResource) ? managedResource : null;
+  const resourceCopy = resourceName ? editorCopy[resourceName] : null;
+  const activeEditorSections = resourceName ? editorSections[resourceName] : null;
   const isEditor = activeEditorSections !== null;
-  const isWideForm = isBusinessHours || isEditor;
+  const isWideForm = isEditor;
   const currentRecords = isBusinessHours ? loadedBusinessHours : loadedRecords;
   const businessNames = new Map(
     (options.businesses ?? []).map((business) => [
@@ -569,45 +679,13 @@ export function ResourceManager({
         >
           <div className="resource-form-heading">
             <p className="eyebrow">
-              {editing
-                ? "Modifica"
-                : isBusinessHours
-                  ? "Nuovi orari"
-                  : isEventList
-                    ? "Nuovo evento"
-                    : isBusinessManager
-                      ? "Nuova attività"
-                      : isPlacesList
-                        ? "Nuovo luogo"
-                        : isServicesList
-                          ? "Nuovo servizio utile"
-                          : "Nuovo record"}
+              {editing ? "Modifica scheda" : resourceCopy?.eyebrow}
             </p>
             <h2>
-              {editing
-                ? "Aggiorna scheda"
-                : isBusinessHours
-                  ? "Aggiungi orario"
-                  : isEventList
-                    ? "Crea evento"
-                    : isBusinessManager
-                      ? "Crea attività"
-                      : isPlacesList
-                        ? "Crea luogo"
-                        : isServicesList
-                          ? "Crea servizio utile"
-                          : "Crea scheda"}
+              {editing ? "Aggiorna scheda" : resourceCopy?.title}
             </h2>
             {isEditor && (
-              <p className="muted">
-                {isEventList
-                  ? "Organizza i dettagli in pochi passaggi. I campi contrassegnati con * sono obbligatori."
-                  : isPlacesList
-                    ? "Raccogli in modo chiaro le informazioni necessarie per visitare il luogo."
-                    : isServicesList
-                      ? "Organizza i riferimenti pratici e le informazioni di verifica del servizio."
-                    : "Compila i dati essenziali della scheda. I campi contrassegnati con * sono obbligatori."}
-              </p>
+              <p className="muted">{resourceCopy?.description}</p>
             )}
           </div>
           {activeEditorSections ? (
@@ -696,15 +774,7 @@ export function ResourceManager({
                 ? "Salvataggio…"
                 : editing
                   ? "Salva modifiche"
-                  : isEventList
-                    ? "Crea evento"
-                    : isBusinessManager
-                      ? "Crea attività"
-                      : isPlacesList
-                        ? "Crea luogo"
-                        : isServicesList
-                          ? "Crea servizio utile"
-                          : "Salva"}
+                  : resourceCopy?.createAction}
             </button>
             {editing && (
               <button
@@ -723,11 +793,10 @@ export function ResourceManager({
         <div className="resource-list-header">
           <div>
             <strong>
-              {isBusinessHours
-                ? `${visibleRecords.length} ${visibleRecords.length === 1 ? "orario" : "orari"}`
-                : isEventList
-                ? `${visibleRecords.length} ${visibleRecords.length === 1 ? "evento" : "eventi"}`
-                : `${visibleRecords.length} record`}
+              {visibleRecords.length}{" "}
+              {visibleRecords.length === 1
+                ? resourceCopy?.itemLabel
+                : resourceCopy?.itemLabelPlural}
             </strong>
             <div className="muted tiny">
               {isBusinessHours
@@ -736,14 +805,7 @@ export function ResourceManager({
             </div>
           </div>
           <button className="button button-secondary" onClick={startCreate} type="button">
-            Nuovo{" "}
-            {isBusinessHours
-              ? "orario"
-              : isEventList
-                ? "evento"
-                : isBusinessManager
-                  ? "attività"
-                  : "record"}
+            {resourceCopy?.addAction}
           </button>
         </div>
         <div className="resource-list-tools">
@@ -816,9 +878,7 @@ export function ResourceManager({
           <div className="empty-state">
             {isBusinessHours
               ? "Ancora nessun orario. Aggiungi la prima apertura."
-              : isEventList
-                ? "Ancora nessun evento. Crea il primo appuntamento."
-                : "Ancora nessun contenuto. Crea la prima scheda."}
+              : `Ancora nessun contenuto. ${resourceCopy?.addAction} per iniziare.`}
           </div>
         ) : visibleRecords.length === 0 ? (
           <div className="empty-state">Nessun risultato per questa ricerca.</div>

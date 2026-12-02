@@ -42,13 +42,16 @@ export function RoleManager({ roles }: { roles: RoleRecord[] }) {
 
   return (
     <>
-      <section className="panel users-form">
-        <h2>Assegna un ruolo</h2>
-        <p className="muted tiny">
-          Inserisci l’UUID dell’account Supabase. Non usare dati di sessione o
-          ruoli inviati dal client come prova di autorizzazione.
-        </p>
-        <form action={submit} className="inline-form">
+      <section className="panel users-form resource-form-editor">
+        <div className="resource-form-heading">
+          <p className="eyebrow">Gestione autorizzazioni</p>
+          <h2>Assegna un ruolo</h2>
+          <p className="muted">
+            Inserisci l’UUID dell’account Supabase. Non usare dati di sessione o
+            ruoli inviati dal client come prova di autorizzazione.
+          </p>
+        </div>
+        <form action={submit} className="resource-fields-grid role-assignment-form">
           <label className="field">
             ID utente
             <input name="user_id" placeholder="UUID dell’utente" required />
@@ -61,11 +64,13 @@ export function RoleManager({ roles }: { roles: RoleRecord[] }) {
               <option value="super_admin">Super admin</option>
             </select>
           </label>
-          <button className="button button-primary" disabled={pending} type="submit">
-            Assegna
-          </button>
+          <div className="role-assignment-action">
+            <button className="button button-primary" disabled={pending} type="submit">
+              Assegna ruolo
+            </button>
+          </div>
         </form>
-        {message && <p className="alert">{message}</p>}
+        {message && <p className="alert resource-form-message">{message}</p>}
       </section>
       <section className="panel resource-list">
         <div className="resource-list-header">

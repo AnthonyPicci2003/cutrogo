@@ -33,9 +33,11 @@ export default async function ResourcePage({ params }: ResourcePageProps) {
   const supabase = await createSupabaseServerClient();
   if (!supabase) {
     return (
-      <section className="panel empty-state">
-        Collega Supabase per gestire i contenuti.
-      </section>
+      <div className="admin-content">
+        <section className="panel empty-state">
+          Collega Supabase per gestire i contenuti.
+        </section>
+      </div>
     );
   }
 
@@ -124,7 +126,7 @@ export default async function ResourcePage({ params }: ResourcePageProps) {
   }
 
   return (
-    <>
+    <div className="admin-content">
       <header className="page-heading">
         <div>
           <p className="eyebrow">Catalogo CutroGo</p>
@@ -145,6 +147,6 @@ export default async function ResourcePage({ params }: ResourcePageProps) {
         businessHours={businessHours}
         businessHoursHasMore={businessHoursHasMore}
       />
-    </>
+    </div>
   );
 }
