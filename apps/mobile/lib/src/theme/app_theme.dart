@@ -1,15 +1,17 @@
+import 'dart:ui';
+
 import 'package:material_ui/material_ui.dart';
 
 abstract final class AppPalette {
-  static const base = Color(0xFFF7F6F2);
+  static const base = Color(0xFFF5F6FA);
   static const surface = Color(0xFFFFFFFF);
-  static const primary = Color(0xFF1B4F72);
-  static const accent = Color(0xFFE8A020);
-  static const text = Color(0xFF1A1A2E);
-  static const muted = Color(0xFF626B78);
-  static const border = Color(0xFFE2E0D8);
-  static const success = Color(0xFF2E7D5A);
-  static const alert = Color(0xFFC0392B);
+  static const primary = Color(0xFF5B5CE2);
+  static const accent = Color(0xFFFFB454);
+  static const text = Color(0xFF191B2A);
+  static const muted = Color(0xFF777B8C);
+  static const border = Color(0xFFE5E6EE);
+  static const success = Color(0xFF32866A);
+  static const alert = Color(0xFFC74852);
 }
 
 abstract final class AppTheme {
@@ -18,18 +20,18 @@ abstract final class AppTheme {
 
   static ThemeData _build(Brightness brightness) {
     final isDark = brightness == Brightness.dark;
-    final background = isDark ? const Color(0xFF151A1E) : AppPalette.base;
-    final surface = isDark ? const Color(0xFF202A30) : AppPalette.surface;
+    final background = isDark ? const Color(0xFF111218) : AppPalette.base;
+    final surface = isDark ? const Color(0xFF1B1C25) : AppPalette.surface;
     final surfaceAlt = isDark
-        ? const Color(0xFF2B3740)
-        : const Color(0xFFF0EEE8);
-    final primary = isDark ? const Color(0xFF82B1CE) : AppPalette.primary;
-    final accent = isDark ? const Color(0xFFF0B74F) : AppPalette.accent;
-    final text = isDark ? const Color(0xFFF3F4F1) : AppPalette.text;
-    final muted = isDark ? const Color(0xFFB4BAC0) : AppPalette.muted;
-    final border = isDark ? const Color(0xFF39434A) : AppPalette.border;
-    final success = isDark ? const Color(0xFF81C69D) : AppPalette.success;
-    final alert = isDark ? const Color(0xFFE68176) : AppPalette.alert;
+        ? const Color(0xFF252631)
+        : const Color(0xFFEBECF4);
+    final primary = isDark ? const Color(0xFFAAA9FF) : AppPalette.primary;
+    final accent = isDark ? const Color(0xFFFFC16C) : AppPalette.accent;
+    final text = isDark ? const Color(0xFFF2F2F7) : AppPalette.text;
+    final muted = isDark ? const Color(0xFFA3A4B3) : AppPalette.muted;
+    final border = isDark ? const Color(0xFF343540) : AppPalette.border;
+    final success = isDark ? const Color(0xFF7DCBAA) : AppPalette.success;
+    final alert = isDark ? const Color(0xFFFF858D) : AppPalette.alert;
     final scheme =
         ColorScheme.fromSeed(
           seedColor: primary,
@@ -50,8 +52,7 @@ abstract final class AppTheme {
     ).textTheme.apply(bodyColor: text, displayColor: text);
     final display = TextStyle(
       color: text,
-      fontFamily: 'serif',
-      fontWeight: FontWeight.w600,
+      fontWeight: FontWeight.w700,
       height: 1.15,
     );
 
@@ -87,16 +88,15 @@ abstract final class AppTheme {
         ),
       ),
       appBarTheme: AppBarTheme(
-        backgroundColor: surface,
+        backgroundColor: surface.withValues(alpha: .82),
         surfaceTintColor: Colors.transparent,
         foregroundColor: text,
         centerTitle: false,
         elevation: 0,
         titleTextStyle: TextStyle(
           color: text,
-          fontFamily: 'serif',
           fontSize: 22,
-          fontWeight: FontWeight.w600,
+          fontWeight: FontWeight.w700,
         ),
         iconTheme: IconThemeData(color: primary),
       ),
@@ -106,7 +106,7 @@ abstract final class AppTheme {
         elevation: 0,
         margin: EdgeInsets.zero,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(18),
           side: BorderSide(color: border),
         ),
       ),
@@ -118,19 +118,19 @@ abstract final class AppTheme {
         prefixIconColor: muted,
         suffixIconColor: primary,
         contentPadding: const EdgeInsets.symmetric(
-          horizontal: 14,
-          vertical: 13,
+          horizontal: 16,
+          vertical: 15,
         ),
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(4),
+          borderRadius: BorderRadius.circular(14),
           borderSide: BorderSide(color: border),
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(4),
+          borderRadius: BorderRadius.circular(14),
           borderSide: BorderSide(color: border),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(4),
+          borderRadius: BorderRadius.circular(14),
           borderSide: BorderSide(color: primary, width: 1.5),
         ),
       ),
@@ -141,7 +141,9 @@ abstract final class AppTheme {
           textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
           minimumSize: const Size(0, 46),
           padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+          ),
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
@@ -151,7 +153,9 @@ abstract final class AppTheme {
           textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
           minimumSize: const Size(0, 46),
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+          ),
         ),
       ),
       textButtonTheme: TextButtonThemeData(
@@ -185,10 +189,10 @@ abstract final class AppTheme {
         contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
       ),
       navigationBarTheme: NavigationBarThemeData(
-        backgroundColor: surface,
-        indicatorColor: primary.withValues(alpha: isDark ? .25 : .1),
+        backgroundColor: surface.withValues(alpha: .82),
+        indicatorColor: primary.withValues(alpha: isDark ? .24 : .12),
         elevation: 0,
-        height: 70,
+        height: 76,
         labelTextStyle: WidgetStateProperty.resolveWith((states) {
           final selected = states.contains(WidgetState.selected);
           return TextStyle(
@@ -207,12 +211,12 @@ abstract final class AppTheme {
         backgroundColor: isDark ? surfaceAlt : text,
         contentTextStyle: const TextStyle(color: Colors.white, fontSize: 14),
         behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
       ),
       dialogTheme: DialogThemeData(
         backgroundColor: surface,
         surfaceTintColor: Colors.transparent,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
       ),
       progressIndicatorTheme: ProgressIndicatorThemeData(color: primary),
       chipTheme: ChipThemeData(
@@ -256,7 +260,7 @@ class AppPanel extends StatelessWidget {
     required this.child,
     this.padding = EdgeInsets.zero,
     this.margin = EdgeInsets.zero,
-    this.borderRadius = 12,
+    this.borderRadius = 18,
     this.tint,
     this.height,
     super.key,
@@ -272,16 +276,46 @@ class AppPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+    final panelColor = tint == null
+        ? colors.surface.withValues(alpha: isDark ? .78 : .72)
+        : Color.alphaBlend(
+            tint!.withValues(alpha: .18),
+            colors.surface.withValues(alpha: isDark ? .78 : .72),
+          );
+    final radius = BorderRadius.circular(borderRadius);
+
     return Container(
       margin: margin,
       height: height,
-      padding: padding,
       decoration: BoxDecoration(
-        color: tint ?? theme.colorScheme.surface,
-        borderRadius: BorderRadius.circular(borderRadius),
-        border: Border.all(color: theme.dividerColor),
+        borderRadius: radius,
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: isDark ? .12 : .035),
+            blurRadius: 24,
+            offset: const Offset(0, 8),
+          ),
+        ],
       ),
-      child: child,
+      child: ClipRRect(
+        borderRadius: radius,
+        child: BackdropFilter(
+          filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
+          child: Container(
+            padding: padding,
+            decoration: BoxDecoration(
+              color: panelColor,
+              borderRadius: radius,
+              border: Border.all(
+                color: colors.outlineVariant.withValues(alpha: .72),
+              ),
+            ),
+            child: Material(type: MaterialType.transparency, child: child),
+          ),
+        ),
+      ),
     );
   }
 }

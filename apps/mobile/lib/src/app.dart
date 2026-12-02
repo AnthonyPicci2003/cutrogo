@@ -250,6 +250,17 @@ class MainNavigationShell extends StatelessWidget {
               ),
               label: 'Scopri',
             ),
+            NavigationDestination(
+              icon: const SectionBadgeIcon(
+                category: BadgeCategory.services,
+                fallbackIcon: Icons.support_agent_outlined,
+              ),
+              selectedIcon: const SectionBadgeIcon(
+                category: BadgeCategory.services,
+                fallbackIcon: Icons.support_agent_rounded,
+              ),
+              label: 'Servizi',
+            ),
             const NavigationDestination(
               icon: Icon(Icons.person_outline),
               selectedIcon: Icon(Icons.person_rounded),

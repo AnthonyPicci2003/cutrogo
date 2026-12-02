@@ -40,6 +40,36 @@ void main() {
     expect(find.text('Scopri Cutro'), findsOneWidget);
   });
 
+  testWidgets('profile route has a matching navigation destination', (
+    tester,
+  ) async {
+    await tester.pumpWidget(const CutroGoApp());
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Profilo'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Profilo'), findsNWidgets(2));
+    expect(find.text('I tuoi dati'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    await tester.tap(find.text('Tema scuro'));
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<SwitchListTile>(find.byType(SwitchListTile)).value,
+      isTrue,
+    );
+    expect(
+      Theme.of(tester.element(find.byType(NavigationBar))).brightness,
+      Brightness.dark,
+    );
+    await tester.tap(find.text('Tema scuro'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byIcon(Icons.home_outlined));
+    await tester.pumpAndSettle();
+  });
+
   testWidgets('device back on home asks before exiting', (tester) async {
     await tester.pumpWidget(const CutroGoApp());
     await tester.pumpAndSettle();

@@ -303,7 +303,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final colors = Theme.of(context).colorScheme;
     final metadata = user?.userMetadata ?? const <String, dynamic>{};
     final displayName =
-        (metadata['display_name'] ?? metadata['full_name'] ?? 'Esplora CutroGo')
+        (metadata['display_name'] ??
+                metadata['full_name'] ??
+                (user == null ? 'Benvenuto su CutroGo' : 'Il tuo profilo'))
             .toString();
     final username =
         (metadata['username'] ?? user?.email?.split('@').first ?? 'ospite')
@@ -313,57 +315,88 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final avatarUrl = metadata['avatar_url']?.toString();
 
     return Scaffold(
-      appBar: AppBar(centerTitle: true, title: const Text('Il mio profilo')),
+      appBar: AppBar(title: const Text('Profilo')),
       body: RefreshIndicator(
         onRefresh: _refreshProfile,
         child: ListView(
           padding: const EdgeInsets.fromLTRB(20, 24, 20, 32),
           children: [
-            Center(
-              child: Container(
-                padding: const EdgeInsets.all(3),
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  border: Border.all(color: colors.primary, width: 3),
-                ),
-                child: CircleAvatar(
-                  radius: 37,
-                  backgroundColor: colors.primary.withValues(alpha: .1),
-                  backgroundImage: avatarUrl == null || avatarUrl.isEmpty
-                      ? null
-                      : NetworkImage(avatarUrl),
-                  onBackgroundImageError: avatarUrl == null ? null : (_, _) {},
-                  child: avatarUrl == null || avatarUrl.isEmpty
-                      ? Text(
-                          _initials(displayName),
-                          style: TextStyle(
-                            color: colors.primary,
-                            fontSize: 24,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        )
-                      : null,
-                ),
-              ),
-            ),
-            const SizedBox(height: 14),
-            Text(
-              displayName,
-              textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                fontSize: 20,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-            const SizedBox(height: 2),
-            Text(
-              '@$username',
-              textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
-            const SizedBox(height: 24),
             AppPanel(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
+              tint: colors.primary.withValues(alpha: .12),
+              padding: const EdgeInsets.all(20),
+              child: Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(3),
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                        color: colors.primary.withValues(alpha: .55),
+                        width: 2,
+                      ),
+                    ),
+                    child: CircleAvatar(
+                      radius: 31,
+                      backgroundColor: colors.primary.withValues(alpha: .12),
+                      backgroundImage: avatarUrl == null || avatarUrl.isEmpty
+                          ? null
+                          : NetworkImage(avatarUrl),
+                      onBackgroundImageError: avatarUrl == null
+                          ? null
+                          : (_, _) {},
+                      child: avatarUrl == null || avatarUrl.isEmpty
+                          ? Text(
+                              _initials(displayName),
+                              style: TextStyle(
+                                color: colors.primary,
+                                fontSize: 22,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            )
+                          : null,
+                    ),
+                  ),
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          user == null ? 'IL TUO SPAZIO' : 'BENTORNATO',
+                          style: Theme.of(context).textTheme.labelSmall
+                              ?.copyWith(
+                                color: colors.primary,
+                                letterSpacing: 1.1,
+                                fontWeight: FontWeight.w700,
+                              ),
+                        ),
+                        const SizedBox(height: 5),
+                        Text(
+                          displayName,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(
+                            context,
+                          ).textTheme.titleLarge?.copyWith(fontSize: 20),
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          user == null ? 'Esplora come ospite' : '@$username',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 28),
+            Text('I tuoi dati', style: Theme.of(context).textTheme.titleLarge),
+            const SizedBox(height: 12),
+            AppPanel(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
               child: Column(
                 children: [
                   _ProfileInfoRow(
@@ -386,35 +419,82 @@ class _ProfileScreenState extends State<ProfileScreen> {
               ),
             ),
             const SizedBox(height: 24),
+            Text('Preferenze', style: Theme.of(context).textTheme.titleLarge),
+            const SizedBox(height: 12),
+            AppPanel(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+              child: SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                secondary: Icon(
+                  Theme.of(context).brightness == Brightness.dark
+                      ? Icons.dark_mode_outlined
+                      : Icons.light_mode_outlined,
+                  color: colors.primary,
+                ),
+                title: const Text('Tema scuro'),
+                subtitle: const Text('Riduce la luminosità dell’interfaccia'),
+                value: Theme.of(context).brightness == Brightness.dark,
+                onChanged: AppThemeController.of(context).onChanged,
+              ),
+            ),
+            const SizedBox(height: 24),
+            Text(
+              user == null ? 'Continua con CutroGo' : 'Account e strumenti',
+              style: Theme.of(context).textTheme.titleLarge,
+            ),
+            const SizedBox(height: 12),
             if (user == null)
-              FilledButton(
+              FilledButton.icon(
                 onPressed: () => context.push('/auth'),
-                child: const Text('Accedi o registrati'),
+                icon: const Icon(Icons.login_rounded),
+                label: const Text('Accedi o registrati'),
               )
             else ...[
-              FilledButton(
+              FilledButton.icon(
                 onPressed: () => _editProfile(user),
-                child: const Text('Modifica profilo'),
+                icon: const Icon(Icons.edit_outlined),
+                label: const Text('Modifica profilo'),
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 12),
               if (_accountTypeLoaded && _isBusinessAccount)
-                OutlinedButton(
+                OutlinedButton.icon(
                   onPressed: () => context.push('/business-dashboard'),
-                  child: const Text('Le mie attività'),
+                  icon: const Icon(Icons.storefront_outlined),
+                  label: const Text('Le mie attività'),
                 ),
               if (_accountTypeLoaded && !_isBusinessAccount) ...[
-                const SizedBox(height: 10),
+                const SizedBox(height: 12),
                 if (_accountRequestStatus == 'pending')
-                  const Text(
-                    'Richiesta per account attività in revisione.',
-                    textAlign: TextAlign.center,
+                  AppPanel(
+                    padding: const EdgeInsets.all(16),
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.hourglass_top_rounded,
+                          color: colors.primary,
+                        ),
+                        const SizedBox(width: 12),
+                        const Expanded(
+                          child: Text(
+                            'Richiesta per account attività in revisione.',
+                          ),
+                        ),
+                      ],
+                    ),
                   )
                 else ...[
-                  OutlinedButton(
+                  OutlinedButton.icon(
                     onPressed: _accountRequestSubmitting
                         ? null
                         : _requestBusinessAccountTypeChange,
-                    child: Text(
+                    icon: _accountRequestSubmitting
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.storefront_outlined),
+                    label: Text(
                       _accountRequestStatus == 'rejected'
                           ? 'Invia una nuova richiesta account attività'
                           : 'Richiedi account attività o associazione',
@@ -423,7 +503,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   if (_accountRequestStatus == 'rejected' &&
                       (_accountRequestNote?.isNotEmpty ?? false))
                     Padding(
-                      padding: const EdgeInsets.only(top: 6),
+                      padding: const EdgeInsets.only(top: 8),
                       child: Text(
                         'Ultima richiesta respinta: $_accountRequestNote',
                         textAlign: TextAlign.center,
@@ -433,33 +513,60 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 ],
               ],
               if (_isAdmin) ...[
-                const SizedBox(height: 10),
-                OutlinedButton(
+                const SizedBox(height: 12),
+                OutlinedButton.icon(
                   onPressed: () => context.push('/section-badges'),
-                  child: const Text('Personalizza i badge'),
+                  icon: const Icon(Icons.tune_rounded),
+                  label: const Text('Personalizza i badge'),
                 ),
               ],
-              const SizedBox(height: 10),
-              OutlinedButton(
+              const SizedBox(height: 12),
+              OutlinedButton.icon(
                 onPressed: () => context.push('/favorites'),
-                child: const Text('I miei preferiti'),
+                icon: const Icon(Icons.favorite_border_rounded),
+                label: const Text('I miei preferiti'),
               ),
               const SizedBox(height: 24),
-              TextButton(
-                onPressed: _signOut,
-                style: TextButton.styleFrom(foregroundColor: colors.error),
-                child: const Text('Esci dall’account'),
-              ),
-              Center(
-                child: TextButton(
-                  onPressed: _deleteAccount,
-                  style: TextButton.styleFrom(
-                    foregroundColor: colors.onSurfaceVariant,
-                  ),
-                  child: const Text('Elimina account'),
+              AppPanel(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 4,
+                ),
+                child: Column(
+                  children: [
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      leading: Icon(Icons.logout_rounded, color: colors.error),
+                      title: Text(
+                        'Esci dall’account',
+                        style: TextStyle(color: colors.error),
+                      ),
+                      onTap: _signOut,
+                    ),
+                    Divider(height: 1, color: colors.outlineVariant),
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      leading: Icon(
+                        Icons.delete_outline_rounded,
+                        color: colors.onSurfaceVariant,
+                      ),
+                      title: Text(
+                        'Elimina account',
+                        style: TextStyle(color: colors.onSurfaceVariant),
+                      ),
+                      onTap: _deleteAccount,
+                    ),
+                  ],
                 ),
               ),
             ],
+            if (user == null)
+              Center(
+                child: TextButton(
+                  onPressed: () => context.go('/home'),
+                  child: const Text('Continua a esplorare'),
+                ),
+              ),
           ],
         ),
       ),
@@ -484,13 +591,23 @@ class _ProfileInfoRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
     return SizedBox(
       height: 52,
       child: Row(
         children: [
-          Icon(icon, size: 20, color: Theme.of(context).colorScheme.primary),
+          Icon(icon, size: 20, color: colors.primary),
           const SizedBox(width: 14),
-          Expanded(child: Text(value, overflow: TextOverflow.ellipsis)),
+          Expanded(
+            child: Text(
+              value,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(
+                context,
+              ).textTheme.bodyMedium?.copyWith(color: colors.onSurface),
+            ),
+          ),
         ],
       ),
     );
