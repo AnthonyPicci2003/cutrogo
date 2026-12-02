@@ -946,8 +946,8 @@ textarea:focus {
 
 .resource-form-editor {
   width: 100%;
-  max-width: 1120px;
-  justify-self: center;
+  max-width: none;
+  justify-self: stretch;
   grid-template-columns: minmax(0, 1fr);
   gap: 0;
   padding: 0;
