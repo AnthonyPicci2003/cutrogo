@@ -2,9 +2,12 @@ import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../main.dart';
+import '../theme/app_theme.dart';
 
 class AuthScreen extends StatefulWidget {
-  const AuthScreen({super.key});
+  const AuthScreen({this.startWithRegistration = false, super.key});
+
+  final bool startWithRegistration;
 
   @override
   State<AuthScreen> createState() => _AuthScreenState();
@@ -16,9 +19,17 @@ class _AuthScreenState extends State<AuthScreen> {
   final _businessName = TextEditingController();
   final _email = TextEditingController();
   final _password = TextEditingController();
+  final _confirmPassword = TextEditingController();
   bool _isRegister = false;
+  bool _showPassword = false;
   String _accountType = 'personal';
   bool _busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _isRegister = widget.startWithRegistration;
+  }
 
   @override
   void dispose() {
@@ -26,6 +37,7 @@ class _AuthScreenState extends State<AuthScreen> {
     _businessName.dispose();
     _email.dispose();
     _password.dispose();
+    _confirmPassword.dispose();
     super.dispose();
   }
 
@@ -114,10 +126,10 @@ class _AuthScreenState extends State<AuthScreen> {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     return Scaffold(
-      appBar: AppBar(title: const Text('Account')),
+      appBar: AppBar(title: Text(_isRegister ? 'Crea account' : 'Accedi')),
       body: Center(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
+          padding: const EdgeInsets.all(AppSpacing.xxl),
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 440),
             child: Form(
@@ -126,67 +138,95 @@ class _AuthScreenState extends State<AuthScreen> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Container(
-                    width: 76,
-                    height: 76,
+                    width: 80,
+                    height: 80,
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
-                      color: colors.primary.withValues(alpha: .1),
-                      borderRadius: BorderRadius.circular(24),
+                      color: colors.primaryContainer,
+                      borderRadius: BorderRadius.circular(AppSpacing.radiusLg),
                       border: Border.all(color: colors.outlineVariant),
                     ),
                     child: Icon(
-                      Icons.account_circle_outlined,
-                      size: 36,
+                      Icons.location_city_rounded,
+                      size: 40,
                       color: colors.primary,
                     ),
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: AppSpacing.lg),
                   Text(
-                    _isRegister ? 'Crea il tuo account' : 'Bentornato',
+                    _isRegister ? 'Crea il tuo account' : 'Entra in CutroGo',
                     textAlign: TextAlign.center,
-                    style: const TextStyle(
-                      fontSize: 22,
-                      letterSpacing: -.7,
-                      fontWeight: FontWeight.w700,
+                    style: AppTextStyles.displayMedium,
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
+                  Text(
+                    _isRegister
+                        ? 'Unisciti alla comunità di Cutro'
+                        : 'Accedi o crea un account per salvare i tuoi preferiti',
+                    textAlign: TextAlign.center,
+                    style: AppTextStyles.bodyMedium.copyWith(
+                      color: colors.onSurfaceVariant,
                     ),
                   ),
-                  const SizedBox(height: 22),
+                  const SizedBox(height: AppSpacing.xxl),
                   if (_isRegister) ...[
-                    const Text(
-                      'Entrambi gli account includono tutte le funzioni dell’app. L’account attività aggiunge lo spazio per richiedere e gestire le proprie schede.',
-                      textAlign: TextAlign.center,
-                    ),
-                    const SizedBox(height: 12),
-                    DropdownButtonFormField<String>(
-                      initialValue: _accountType,
-                      decoration: const InputDecoration(
-                        labelText: 'Tipo di account',
+                    AppPanel(
+                      padding: const EdgeInsets.all(AppSpacing.sm),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Padding(
+                            padding: const EdgeInsets.all(AppSpacing.md),
+                            child: Text(
+                              'Tipo di account',
+                              style: AppTextStyles.headlineSmall,
+                            ),
+                          ),
+                          RadioGroup<String>(
+                            groupValue: _accountType,
+                            onChanged: (value) => setState(
+                              () => _accountType = value ?? 'personal',
+                            ),
+                            child: Column(
+                              children: [
+                                RadioListTile<String>(
+                                  value: 'personal',
+                                  contentPadding: const EdgeInsets.symmetric(
+                                    horizontal: AppSpacing.md,
+                                  ),
+                                  title: const Text('Account personale'),
+                                  subtitle: const Text(
+                                    'Esplora Cutro, salva i tuoi preferiti',
+                                  ),
+                                ),
+                                RadioListTile<String>(
+                                  value: 'business',
+                                  contentPadding: const EdgeInsets.symmetric(
+                                    horizontal: AppSpacing.md,
+                                  ),
+                                  title: const Text('Attività o associazione'),
+                                  subtitle: const Text(
+                                    'Gestisci la scheda della tua attività',
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
                       ),
-                      items: const [
-                        DropdownMenuItem(
-                          value: 'personal',
-                          child: Text('Personale'),
-                        ),
-                        DropdownMenuItem(
-                          value: 'business',
-                          child: Text('Attività o associazione'),
-                        ),
-                      ],
-                      onChanged: (value) =>
-                          setState(() => _accountType = value ?? 'personal'),
                     ),
+                    const SizedBox(height: AppSpacing.md),
                     TextFormField(
                       controller: _name,
-                      decoration: const InputDecoration(
-                        labelText: 'Il tuo nome',
-                      ),
+                      textCapitalization: TextCapitalization.words,
+                      decoration: const InputDecoration(labelText: 'Nome'),
                       validator: (value) =>
                           value == null || value.trim().isEmpty
                           ? 'Inserisci il tuo nome.'
                           : null,
                     ),
                     if (_accountType == 'business') ...[
-                      const SizedBox(height: 12),
+                      const SizedBox(height: AppSpacing.md),
                       TextFormField(
                         controller: _businessName,
                         decoration: const InputDecoration(
@@ -199,7 +239,7 @@ class _AuthScreenState extends State<AuthScreen> {
                             : null,
                       ),
                     ],
-                    const SizedBox(height: 12),
+                    const SizedBox(height: AppSpacing.md),
                   ],
                   TextFormField(
                     controller: _email,
@@ -213,16 +253,43 @@ class _AuthScreenState extends State<AuthScreen> {
                           : 'Inserisci un’email valida.';
                     },
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: AppSpacing.md),
                   TextFormField(
                     controller: _password,
-                    obscureText: true,
-                    decoration: const InputDecoration(labelText: 'Password'),
+                    obscureText: !_showPassword,
+                    decoration: InputDecoration(
+                      labelText: 'Password',
+                      suffixIcon: IconButton(
+                        tooltip: _showPassword
+                            ? 'Nascondi password'
+                            : 'Mostra password',
+                        onPressed: () =>
+                            setState(() => _showPassword = !_showPassword),
+                        icon: Icon(
+                          _showPassword
+                              ? Icons.visibility_off_outlined
+                              : Icons.visibility_outlined,
+                        ),
+                      ),
+                    ),
                     validator: (value) => (value?.length ?? 0) >= 8
                         ? null
                         : 'Usa almeno 8 caratteri.',
                   ),
-                  const SizedBox(height: 18),
+                  if (_isRegister) ...[
+                    const SizedBox(height: AppSpacing.md),
+                    TextFormField(
+                      controller: _confirmPassword,
+                      obscureText: !_showPassword,
+                      decoration: const InputDecoration(
+                        labelText: 'Conferma password',
+                      ),
+                      validator: (value) => value == _password.text
+                          ? null
+                          : 'Le password non coincidono.',
+                    ),
+                  ],
+                  const SizedBox(height: AppSpacing.lg),
                   FilledButton(
                     onPressed: _busy ? null : _submit,
                     child: _busy
@@ -245,7 +312,7 @@ class _AuthScreenState extends State<AuthScreen> {
                     child: Text(
                       _isRegister
                           ? 'Hai già un account? Accedi'
-                          : 'Non hai un account? Registrati',
+                          : 'Non hai un account? Crea un account',
                     ),
                   ),
                 ],

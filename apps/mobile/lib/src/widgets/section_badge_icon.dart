@@ -50,11 +50,7 @@ class _SectionBadgeIconState extends State<SectionBadgeIcon> {
 
   @override
   Widget build(BuildContext context) {
-    final badgeColor = switch (widget.category) {
-      BadgeCategory.activities => const Color(0xFF1B4F72),
-      BadgeCategory.discover => const Color(0xFF2E7D5A),
-      BadgeCategory.services => const Color(0xFFE8A020),
-    };
+    final badgeColor = Theme.of(context).colorScheme.primary;
 
     return FutureBuilder<String?>(
       future: _imagePath,

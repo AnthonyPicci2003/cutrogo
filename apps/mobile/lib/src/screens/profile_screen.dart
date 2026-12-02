@@ -221,6 +221,102 @@ class _ProfileScreenState extends State<ProfileScreen> {
     ).showSnackBar(SnackBar(content: Text(message)));
   }
 
+  Future<void> _chooseTheme() async {
+    final themeController = AppThemeController.of(context);
+    var selected = themeController.themeMode;
+    var saved = false;
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(AppSpacing.radiusLg),
+        ),
+      ),
+      builder: (sheetContext) => StatefulBuilder(
+        builder: (context, setSheetState) => SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.xxl,
+              AppSpacing.sm,
+              AppSpacing.xxl,
+              AppSpacing.xxl,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text('Tema', style: AppTextStyles.headlineLarge),
+                const SizedBox(height: AppSpacing.md),
+                RadioGroup<ThemeMode>(
+                  groupValue: selected,
+                  onChanged: (value) {
+                    if (value == null) return;
+                    setSheetState(() => selected = value);
+                    themeController.onPreviewChanged(value);
+                  },
+                  child: Column(
+                    children: [
+                      RadioListTile<ThemeMode>(
+                        value: ThemeMode.system,
+                        contentPadding: EdgeInsets.zero,
+                        secondary: const Icon(Icons.brightness_auto_outlined),
+                        title: const Text('Automatico'),
+                        subtitle: const Text(
+                          'Usa l’impostazione del dispositivo',
+                        ),
+                      ),
+                      RadioListTile<ThemeMode>(
+                        value: ThemeMode.light,
+                        contentPadding: EdgeInsets.zero,
+                        secondary: const Icon(Icons.light_mode_outlined),
+                        title: const Text('Chiaro'),
+                        subtitle: const Text('Sempre tema chiaro'),
+                      ),
+                      RadioListTile<ThemeMode>(
+                        value: ThemeMode.dark,
+                        contentPadding: EdgeInsets.zero,
+                        secondary: const Icon(Icons.dark_mode_outlined),
+                        title: const Text('Scuro'),
+                        subtitle: const Text('Sempre tema scuro'),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.md),
+                FilledButton(
+                  onPressed: () async {
+                    try {
+                      saved = true;
+                      await themeController.onSave(selected);
+                      if (sheetContext.mounted) Navigator.pop(sheetContext);
+                    } catch (error) {
+                      debugPrint(
+                        'CutroGo theme preference save failed: ${error.runtimeType}',
+                      );
+                      if (sheetContext.mounted) {
+                        ScaffoldMessenger.of(sheetContext).showSnackBar(
+                          const SnackBar(
+                            content: Text(
+                              'Preferenza salvata sul dispositivo, ma non sincronizzata con il profilo.',
+                            ),
+                          ),
+                        );
+                      }
+                    }
+                  },
+                  child: const Text('Salva'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    if (!saved) themeController.onPreviewChanged(themeController.themeMode);
+  }
+
   @override
   Widget build(BuildContext context) {
     final user = supabaseOrNull?.auth.currentUser;
@@ -271,10 +367,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       child: avatarUrl == null || avatarUrl.isEmpty
                           ? Text(
                               _initials(displayName),
-                              style: TextStyle(
+                              style: AppTextStyles.headlineLarge.copyWith(
                                 color: colors.primary,
-                                fontSize: 22,
-                                fontWeight: FontWeight.w700,
                               ),
                             )
                           : null,
@@ -299,9 +393,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           displayName,
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
-                          style: Theme.of(
-                            context,
-                          ).textTheme.titleLarge?.copyWith(fontSize: 20),
+                          style: AppTextStyles.headlineLarge,
                         ),
                         const SizedBox(height: 3),
                         Text(
@@ -317,61 +409,82 @@ class _ProfileScreenState extends State<ProfileScreen> {
               ),
             ),
             const SizedBox(height: 28),
-            Text('I tuoi dati', style: Theme.of(context).textTheme.titleLarge),
-            const SizedBox(height: 12),
-            AppPanel(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-              child: Column(
-                children: [
-                  _ProfileInfoRow(
-                    icon: Icons.mail_outline,
-                    value: user?.email ?? 'Email non disponibile',
-                  ),
-                  Divider(height: 1, color: colors.outlineVariant),
-                  _ProfileInfoRow(
-                    icon: Icons.phone_outlined,
-                    value: phone.isEmpty
-                        ? 'Aggiungi numero di telefono'
-                        : phone,
-                  ),
-                  Divider(height: 1, color: colors.outlineVariant),
-                  _ProfileInfoRow(
-                    icon: Icons.location_on_outlined,
-                    value: city,
-                  ),
-                ],
+            if (user != null) ...[
+              Text(
+                'I tuoi dati',
+                style: Theme.of(context).textTheme.titleLarge,
               ),
-            ),
-            const SizedBox(height: 24),
+              const SizedBox(height: AppSpacing.md),
+              AppPanel(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.lg,
+                  vertical: AppSpacing.xs,
+                ),
+                child: Column(
+                  children: [
+                    _ProfileInfoRow(
+                      icon: Icons.mail_outline,
+                      value: user.email ?? 'Email non disponibile',
+                    ),
+                    Divider(height: 1, color: colors.outlineVariant),
+                    _ProfileInfoRow(
+                      icon: Icons.phone_outlined,
+                      value: phone.isEmpty
+                          ? 'Aggiungi numero di telefono'
+                          : phone,
+                    ),
+                    Divider(height: 1, color: colors.outlineVariant),
+                    _ProfileInfoRow(
+                      icon: Icons.location_on_outlined,
+                      value: city,
+                    ),
+                  ],
+                ),
+              ),
+            ],
+            const SizedBox(height: AppSpacing.xxl),
             Text('Preferenze', style: Theme.of(context).textTheme.titleLarge),
             const SizedBox(height: 12),
             AppPanel(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-              child: SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                secondary: Icon(
-                  Theme.of(context).brightness == Brightness.dark
-                      ? Icons.dark_mode_outlined
-                      : Icons.light_mode_outlined,
-                  color: colors.primary,
-                ),
-                title: const Text('Tema scuro'),
-                subtitle: const Text('Riduce la luminosità dell’interfaccia'),
-                value: Theme.of(context).brightness == Brightness.dark,
-                onChanged: AppThemeController.of(context).onChanged,
+              child: ListTile(
+                leading: Icon(switch (AppThemeController.of(
+                  context,
+                ).themeMode) {
+                  ThemeMode.system => Icons.brightness_auto_outlined,
+                  ThemeMode.light => Icons.light_mode_outlined,
+                  ThemeMode.dark => Icons.dark_mode_outlined,
+                }, color: colors.primary),
+                title: const Text('Tema'),
+                subtitle: Text(switch (AppThemeController.of(
+                  context,
+                ).themeMode) {
+                  ThemeMode.system => 'Automatico',
+                  ThemeMode.light => 'Chiaro',
+                  ThemeMode.dark => 'Scuro',
+                }),
+                trailing: const Icon(Icons.chevron_right_rounded),
+                onTap: _chooseTheme,
               ),
             ),
-            const SizedBox(height: 24),
+            const SizedBox(height: AppSpacing.xxl),
             Text(
               user == null ? 'Continua con CutroGo' : 'Account e strumenti',
               style: Theme.of(context).textTheme.titleLarge,
             ),
             const SizedBox(height: 12),
             if (user == null)
-              FilledButton.icon(
-                onPressed: () => context.push('/auth'),
-                icon: const Icon(Icons.login_rounded),
-                label: const Text('Accedi o registrati'),
+              Column(
+                children: [
+                  FilledButton(
+                    onPressed: () => context.push('/auth'),
+                    child: const Text('Accedi'),
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  OutlinedButton(
+                    onPressed: () => context.push('/auth?mode=register'),
+                    child: const Text('Crea account'),
+                  ),
+                ],
               )
             else ...[
               FilledButton.icon(

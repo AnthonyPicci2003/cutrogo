@@ -71,7 +71,9 @@ class ContentRepository {
   }) async {
     var query = client
         .from('places')
-        .select('id,name,slug,description,address,cover_path')
+        .select(
+          'id,name,slug,description,address,cover_path,latitude,longitude',
+        )
         .eq('status', 'published');
     final filter = _searchFilter(search, ['name', 'description', 'address']);
     if (filter != null) query = query.or(filter);

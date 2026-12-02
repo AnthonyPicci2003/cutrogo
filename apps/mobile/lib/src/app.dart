@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 import 'package:flutter/services.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'theme/app_theme.dart';
 import 'screens/auth_screen.dart';
@@ -13,8 +14,8 @@ import 'screens/home_screen.dart';
 import 'screens/list_screen.dart';
 import 'screens/profile_screen.dart';
 import 'screens/section_badges_screen.dart';
-import 'widgets/badge_uploader.dart';
-import 'widgets/section_badge_icon.dart';
+import 'widgets/app_bottom_navigation_bar.dart';
+import '../main.dart';
 
 class CutroGoApp extends StatefulWidget {
   const CutroGoApp({super.key});
@@ -24,21 +25,97 @@ class CutroGoApp extends StatefulWidget {
 }
 
 class _CutroGoAppState extends State<CutroGoApp> {
-  bool _isDark = false;
+  ThemeMode _themeMode = ThemeMode.system;
+  StreamSubscription<dynamic>? _authSubscription;
 
-  void _setDark(bool value) => setState(() => _isDark = value);
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_loadThemePreference());
+    _authSubscription = supabaseOrNull?.auth.onAuthStateChange.listen(
+      (_) => unawaited(_loadThemePreference()),
+    );
+  }
+
+  @override
+  void dispose() {
+    _authSubscription?.cancel();
+    super.dispose();
+  }
+
+  ThemeMode _parseThemeMode(String? value) => switch (value) {
+    'light' => ThemeMode.light,
+    'dark' => ThemeMode.dark,
+    _ => ThemeMode.system,
+  };
+
+  String _themeModeValue(ThemeMode mode) => switch (mode) {
+    ThemeMode.light => 'light',
+    ThemeMode.dark => 'dark',
+    ThemeMode.system => 'system',
+  };
+
+  Future<void> _loadThemePreference() async {
+    final preferences = await SharedPreferences.getInstance();
+    var mode = _parseThemeMode(
+      preferences.getString('cutrogo.theme_preference'),
+    );
+    final client = supabaseOrNull;
+    final user = client?.auth.currentUser;
+    if (client != null && user != null) {
+      try {
+        final profile = await client
+            .from('profiles')
+            .select('theme_preference')
+            .eq('id', user.id)
+            .maybeSingle();
+        mode = _parseThemeMode(profile?['theme_preference']?.toString());
+        await preferences.setString(
+          'cutrogo.theme_preference',
+          _themeModeValue(mode),
+        );
+      } catch (error) {
+        debugPrint(
+          'CutroGo theme preference load failed: ${error.runtimeType}',
+        );
+      }
+    }
+    if (mounted) setState(() => _themeMode = mode);
+  }
+
+  void _previewTheme(ThemeMode mode) => setState(() => _themeMode = mode);
+
+  Future<void> _saveTheme(ThemeMode mode) async {
+    setState(() => _themeMode = mode);
+    final preferences = await SharedPreferences.getInstance();
+    await preferences.setString(
+      'cutrogo.theme_preference',
+      _themeModeValue(mode),
+    );
+    final client = supabaseOrNull;
+    final user = client?.auth.currentUser;
+    if (client != null && user != null) {
+      await client
+          .from('profiles')
+          .update({'theme_preference': _themeModeValue(mode)})
+          .eq('id', user.id);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     return AppThemeController(
-      isDark: _isDark,
-      onChanged: _setDark,
+      themeMode: _themeMode,
+      onPreviewChanged: _previewTheme,
+      onSave: _saveTheme,
       child: MaterialApp.router(
         title: 'CutroGo',
         debugShowCheckedModeBanner: false,
+        localizationsDelegates: GlobalMaterialLocalizations.delegates,
+        supportedLocales: const [Locale('it'), Locale('en')],
         theme: AppTheme.light,
         darkTheme: AppTheme.dark,
-        themeMode: _isDark ? ThemeMode.dark : ThemeMode.light,
+        themeMode: _themeMode,
         routerConfig: _router,
         builder: (context, child) => child ?? const SizedBox.shrink(),
       ),
@@ -168,8 +245,12 @@ final _router = GoRouter(
     ),
     GoRoute(
       path: '/auth',
-      builder: (context, state) =>
-          const RootNavigationGuard(child: AuthScreen()),
+      builder: (context, state) => RootNavigationGuard(
+        child: AuthScreen(
+          startWithRegistration:
+              state.uri.queryParameters['mode'] == 'register',
+        ),
+      ),
     ),
     GoRoute(
       path: '/business-dashboard',
@@ -217,50 +298,22 @@ class MainNavigationShell extends StatelessWidget {
       },
       child: Scaffold(
         body: navigationShell,
-        bottomNavigationBar: NavigationBar(
+        bottomNavigationBar: AppBottomNavigationBar(
           selectedIndex: switch (navigationShell.currentIndex) {
-            0 => 0,
+            1 => 1,
             2 => 2,
-            3 => 1,
-            5 => 3,
+            3 || 4 => 3,
+            5 => 4,
             _ => 0,
           },
           onDestinationSelected: (index) =>
               navigationShell.goBranch(switch (index) {
-                0 => 0,
-                1 => 3,
+                1 => 1,
                 2 => 2,
-                3 => 5,
+                3 => 3,
+                4 => 5,
                 _ => 0,
               }),
-          destinations: [
-            const NavigationDestination(
-              icon: Icon(Icons.home_outlined),
-              selectedIcon: Icon(Icons.home_rounded),
-              label: 'Home',
-            ),
-            const NavigationDestination(
-              icon: Icon(Icons.event_outlined),
-              selectedIcon: Icon(Icons.event_rounded),
-              label: 'Eventi',
-            ),
-            NavigationDestination(
-              icon: const SectionBadgeIcon(
-                category: BadgeCategory.discover,
-                fallbackIcon: Icons.explore_outlined,
-              ),
-              selectedIcon: const SectionBadgeIcon(
-                category: BadgeCategory.discover,
-                fallbackIcon: Icons.explore_rounded,
-              ),
-              label: 'Esplora',
-            ),
-            const NavigationDestination(
-              icon: Icon(Icons.person_outline),
-              selectedIcon: Icon(Icons.person_rounded),
-              label: 'Profilo',
-            ),
-          ],
         ),
       ),
     );

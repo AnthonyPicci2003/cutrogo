@@ -6,6 +6,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../main.dart';
 import '../theme/app_theme.dart';
+import '../widgets/app_bottom_navigation_bar.dart';
 
 class DetailScreen extends StatefulWidget {
   const DetailScreen({required this.kind, required this.id, super.key});
@@ -193,12 +194,29 @@ class _DetailScreenState extends State<DetailScreen> {
       appBar: AppBar(
         title: const Text('Dettaglio'),
         actions: [
+          if (widget.kind != 'services')
+            IconButton(
+              tooltip: _isFavorite
+                  ? 'Rimuovi dai preferiti'
+                  : 'Aggiungi ai preferiti',
+              onPressed: _toggleFavorite,
+              icon: Icon(
+                _isFavorite ? Icons.favorite_rounded : Icons.favorite_border,
+              ),
+            ),
           IconButton(
-            tooltip: 'Copia link',
+            tooltip: 'Condividi',
             onPressed: _share,
             icon: const Icon(Icons.share_outlined),
           ),
         ],
+      ),
+      bottomNavigationBar: AppBottomNavigationBar(
+        selectedIndex: switch (widget.kind) {
+          'businesses' => 1,
+          'events' => 2,
+          _ => 3,
+        },
       ),
       body: FutureBuilder<Map<String, dynamic>>(
         future: _item,
@@ -206,8 +224,28 @@ class _DetailScreenState extends State<DetailScreen> {
           if (snapshot.hasError) {
             return Center(
               child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: Text('Contenuto non disponibile o non più pubblicato.'),
+                padding: AppSpacing.cardPadding,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.error_outline_rounded,
+                      size: 48,
+                      color: colors.error,
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                    Text(
+                      'Contenuto non disponibile o non più pubblicato.',
+                      textAlign: TextAlign.center,
+                      style: AppTextStyles.bodyMedium,
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                    FilledButton.tonal(
+                      onPressed: () => setState(() => _item = _load()),
+                      child: const Text('Riprova'),
+                    ),
+                  ],
+                ),
               ),
             );
           }
@@ -232,138 +270,199 @@ class _DetailScreenState extends State<DetailScreen> {
               ? null
               : supabaseOrNull!.storage.from(_bucket).getPublicUrl(imagePath);
           return ListView(
-            padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
+            padding: const EdgeInsets.only(bottom: AppSpacing.xxxl),
             children: [
               if (imageUrl != null)
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(12),
+                AspectRatio(
+                  aspectRatio: 16 / 9,
                   child: CachedNetworkImage(
                     imageUrl: imageUrl,
-                    height: 220,
                     width: double.infinity,
                     fit: BoxFit.cover,
-                    placeholder: (_, _) => const SizedBox(
-                      height: 220,
-                      child: Center(child: CircularProgressIndicator()),
-                    ),
-                    errorWidget: (_, _, _) => Container(
-                      height: 220,
+                    placeholder: (_, _) =>
+                        ColoredBox(color: colors.surfaceContainerHighest),
+                    errorWidget: (_, _, _) => ColoredBox(
                       color: colors.surfaceContainerHighest,
                       child: const Icon(Icons.image_not_supported_outlined),
                     ),
                   ),
                 ),
-              const SizedBox(height: 18),
-              Text(title, style: Theme.of(context).textTheme.displaySmall),
-              if (description.isNotEmpty) ...[
-                const SizedBox(height: 12),
-                Text(
-                  description,
-                  style: const TextStyle(fontSize: 16, height: 1.5),
+              Padding(
+                padding: AppSpacing.pagePadding,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const SizedBox(height: AppSpacing.xxl),
+                    Text(title, style: AppTextStyles.displayMedium),
+                    const SizedBox(height: AppSpacing.xxl),
+                    if (widget.kind == 'events' && item['starts_at'] != null)
+                      _SectionBlock(
+                        title: 'Quando',
+                        child: _EventSchedule(
+                          startsAt: DateTime.parse(
+                            item['starts_at'].toString(),
+                          ).toLocal(),
+                          endsAt: item['ends_at'] == null
+                              ? null
+                              : DateTime.parse(
+                                  item['ends_at'].toString(),
+                                ).toLocal(),
+                        ),
+                      ),
+                    if (description.isNotEmpty)
+                      _SectionBlock(
+                        title: 'Descrizione',
+                        child: Text(
+                          description,
+                          style: AppTextStyles.bodyLarge,
+                        ),
+                      ),
+                    if (item['address'] != null ||
+                        item['venue_name'] != null ||
+                        item['latitude'] != null)
+                      _SectionBlock(
+                        title: 'Dove',
+                        child: AppPanel(
+                          child: Column(
+                            children: [
+                              if (item['venue_name'] != null)
+                                _DetailLine(
+                                  icon: Icons.location_city_outlined,
+                                  text: item['venue_name'].toString(),
+                                ),
+                              if (item['address'] != null)
+                                _DetailLine(
+                                  icon: Icons.place_outlined,
+                                  text: item['address'].toString(),
+                                  onTap: () => _openMap(item),
+                                ),
+                              if (widget.kind != 'businesses' &&
+                                  (item['latitude'] != null ||
+                                      item['address'] != null))
+                                Padding(
+                                  padding: const EdgeInsets.all(AppSpacing.md),
+                                  child: FilledButton.icon(
+                                    onPressed: () => _openMap(item),
+                                    icon: const Icon(Icons.directions_outlined),
+                                    label: const Text('Vai alle indicazioni'),
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    if (widget.kind == 'businesses')
+                      _SectionBlock(
+                        title: 'Orari settimanali',
+                        child: _BusinessHours(businessId: widget.id),
+                      ),
+                    if (item['phone'] != null ||
+                        item['whatsapp_number'] != null ||
+                        item['website_url'] != null ||
+                        item['email'] != null ||
+                        item['contact_url'] != null)
+                      _SectionBlock(
+                        title: 'Contatti',
+                        child: Column(
+                          children: [
+                            if (item['phone'] != null)
+                              _ContactButton(
+                                icon: Icons.phone_outlined,
+                                label: 'Chiama',
+                                onPressed: () =>
+                                    _openLink('tel:${item['phone']}'),
+                              ),
+                            if (item['website_url'] != null)
+                              _ContactButton(
+                                icon: Icons.language_outlined,
+                                label: 'Sito web',
+                                onPressed: () =>
+                                    _openLink(item['website_url'].toString()),
+                              ),
+                            if (item['whatsapp_number'] != null)
+                              _ContactButton(
+                                icon: Icons.chat_outlined,
+                                label: 'WhatsApp',
+                                onPressed: () => _openLink(
+                                  'https://wa.me/${item['whatsapp_number'].toString().replaceAll(RegExp(r'[^0-9]'), '')}',
+                                ),
+                              ),
+                            if (item['email'] != null)
+                              _ContactButton(
+                                icon: Icons.email_outlined,
+                                label: 'Email',
+                                onPressed: () =>
+                                    _openLink('mailto:${item['email']}'),
+                              ),
+                            if (item['contact_url'] != null)
+                              _ContactButton(
+                                icon: Icons.open_in_new_rounded,
+                                label: 'Informazioni e contatti',
+                                onPressed: () =>
+                                    _openLink(item['contact_url'].toString()),
+                              ),
+                          ],
+                        ),
+                      ),
+                    if (item['price_label'] != null)
+                      _SectionBlock(
+                        title: 'Ingresso',
+                        child: _DetailLine(
+                          icon: Icons.sell_outlined,
+                          text: item['price_label'].toString(),
+                        ),
+                      ),
+                    if (widget.kind == 'services')
+                      _SectionBlock(
+                        title: 'Informazioni',
+                        child: AppPanel(
+                          padding: AppSpacing.cardPadding,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              if (verifiedAt != null)
+                                Text(
+                                  'Verificato il ${_formatItalianDate(verifiedAt.toLocal())}',
+                                  style: AppTextStyles.bodyMedium,
+                                )
+                              else
+                                Text(
+                                  'Data di verifica non disponibile.',
+                                  style: AppTextStyles.bodyMedium,
+                                ),
+                              const SizedBox(height: AppSpacing.md),
+                              Text(
+                                'Le informazioni sono aggiornate alla data indicata. Verifica sempre la fonte ufficiale per le emergenze.',
+                                style: AppTextStyles.bodySmall.copyWith(
+                                  color: colors.onSurfaceVariant,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    if (item['source_url'] != null)
+                      _ContactButton(
+                        icon: Icons.open_in_new_rounded,
+                        label: 'Apri la fonte',
+                        onPressed: () =>
+                            _openLink(item['source_url'].toString()),
+                      ),
+                  ],
                 ),
-              ],
-              const SizedBox(height: 18),
-              if (item['address'] != null)
-                _DetailLine(
-                  icon: Icons.place_outlined,
-                  text: item['address'].toString(),
-                  onTap: () => _openMap(item),
-                ),
-              if (item['venue_name'] != null)
-                _DetailLine(
-                  icon: Icons.location_city,
-                  text: item['venue_name'].toString(),
-                ),
-              if (item['phone'] != null)
-                _DetailLine(
-                  icon: Icons.phone_outlined,
-                  text: item['phone'].toString(),
-                  onTap: () => _openLink('tel:${item['phone']}'),
-                ),
-              if (item['whatsapp_number'] != null)
-                _DetailLine(
-                  icon: Icons.chat_outlined,
-                  text: 'WhatsApp ${item['whatsapp_number']}',
-                  onTap: () => _openLink(
-                    'https://wa.me/${item['whatsapp_number'].toString().replaceAll(RegExp(r'[^0-9]'), '')}',
-                  ),
-                ),
-              if (item['website_url'] != null)
-                _DetailLine(
-                  icon: Icons.language,
-                  text: item['website_url'].toString(),
-                  onTap: () => _openLink(item['website_url'].toString()),
-                ),
-              if (item['contact_url'] != null)
-                _DetailLine(
-                  icon: Icons.open_in_new,
-                  text: 'Informazioni e contatti',
-                  onTap: () => _openLink(item['contact_url'].toString()),
-                ),
-              if (item['price_label'] != null)
-                _DetailLine(
-                  icon: Icons.sell_outlined,
-                  text: item['price_label'].toString(),
-                ),
-              if (item['starts_at'] != null)
-                _EventSchedule(
-                  startsAt: DateTime.parse(
-                    item['starts_at'].toString(),
-                  ).toLocal(),
-                  endsAt: item['ends_at'] == null
-                      ? null
-                      : DateTime.parse(item['ends_at'].toString()).toLocal(),
-                ),
-              if (widget.kind == 'services')
-                AppPanel(
-                  padding: const EdgeInsets.all(14),
-                  child: const Text(
-                    'Informazione indicativa, non sostituisce i canali ufficiali. '
-                    'In caso di emergenza, contatta i servizi di emergenza locali.',
-                  ),
-                ),
-              if (verifiedAt != null)
-                _DetailLine(
-                  icon: Icons.verified_outlined,
-                  text:
-                      'Verificato il ${_formatItalianDate(verifiedAt.toLocal())}',
-                ),
-              if (widget.kind == 'services' && verifiedAt == null)
-                const Text('Data di verifica non disponibile.'),
+              ),
               if (widget.kind == 'services' &&
                   verifiedAt != null &&
                   verifiedAt.isBefore(
                     DateTime.now().subtract(const Duration(days: 90)),
                   ))
-                const Text(
-                  'Verifica da aggiornare: questa informazione non è stata riconfermata negli ultimi 90 giorni.',
-                ),
-              if (item['source_url'] != null)
-                _DetailLine(
-                  icon: Icons.open_in_new,
-                  text: 'Apri la fonte',
-                  onTap: () => _openLink(item['source_url'].toString()),
-                ),
-              if (widget.kind == 'businesses')
-                _BusinessHours(businessId: widget.id),
-              if (widget.kind == 'events' &&
-                  (item['address'] != null || item['latitude'] != null))
-                OutlinedButton.icon(
-                  onPressed: () => _openMap(item),
-                  icon: const Icon(Icons.directions_outlined),
-                  label: const Text('Indicazioni stradali'),
-                ),
-              const SizedBox(height: 20),
-              if (widget.kind != 'services')
-                FilledButton.icon(
-                  onPressed: _toggleFavorite,
-                  icon: Icon(
-                    _isFavorite ? Icons.favorite : Icons.favorite_border,
-                  ),
-                  label: Text(
-                    _isFavorite
-                        ? 'Rimuovi dai preferiti'
-                        : 'Aggiungi ai preferiti',
+                Padding(
+                  padding: AppSpacing.pagePadding,
+                  child: Text(
+                    'Verifica da aggiornare: questa informazione non è stata riconfermata negli ultimi 90 giorni.',
+                    style: AppTextStyles.bodySmall.copyWith(
+                      color: colors.error,
+                    ),
                   ),
                 ),
             ],
@@ -398,6 +497,52 @@ String _formatItalianDate(DateTime date) {
     'dicembre',
   ];
   return '${date.day} ${months[date.month - 1]} ${date.year}';
+}
+
+class _SectionBlock extends StatelessWidget {
+  const _SectionBlock({required this.title, required this.child});
+
+  final String title;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpacing.xxl),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(title, style: AppTextStyles.headlineSmall),
+          const SizedBox(height: AppSpacing.md),
+          child,
+        ],
+      ),
+    );
+  }
+}
+
+class _ContactButton extends StatelessWidget {
+  const _ContactButton({
+    required this.icon,
+    required this.label,
+    required this.onPressed,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+      child: OutlinedButton.icon(
+        onPressed: onPressed,
+        icon: Icon(icon),
+        label: Text(label),
+      ),
+    );
+  }
 }
 
 class _EventSchedule extends StatelessWidget {
@@ -440,7 +585,7 @@ class _EventSchedule extends StatelessWidget {
         : '${endsAt!.hour.toString().padLeft(2, '0')}:${endsAt!.minute.toString().padLeft(2, '0')}';
 
     return AppPanel(
-      padding: const EdgeInsets.all(16),
+      padding: AppSpacing.cardPadding,
       child: Row(
         children: [
           Icon(Icons.event_outlined, color: colors.primary, size: 24),
@@ -451,16 +596,16 @@ class _EventSchedule extends StatelessWidget {
               children: [
                 Text(
                   '${_weekdays[startsAt.weekday - 1]} ${startsAt.day} ${_months[startsAt.month - 1]}',
-                  style: Theme.of(
-                    context,
-                  ).textTheme.titleLarge?.copyWith(color: colors.primary),
+                  style: AppTextStyles.headlineSmall.copyWith(
+                    color: colors.primary,
+                  ),
                 ),
-                const SizedBox(height: 3),
+                const SizedBox(height: AppSpacing.xs),
                 Text(
                   endTime == null
                       ? 'Alle $startTime'
                       : 'Dalle $startTime alle $endTime',
-                  style: Theme.of(context).textTheme.bodyMedium,
+                  style: AppTextStyles.bodyMedium,
                 ),
               ],
             ),
@@ -510,31 +655,24 @@ class _BusinessHours extends StatelessWidget {
           return const Text('Orari non disponibili o non verificati.');
         }
         return AppPanel(
-          padding: const EdgeInsets.all(14),
-          child: Padding(
-            padding: const EdgeInsets.all(14),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'Orari',
-                  style: TextStyle(fontWeight: FontWeight.w800),
-                ),
-                ...snapshot.data!.map((row) {
-                  final day = _days[row['weekday'] as int];
-                  final hours = row['is_closed'] == true
-                      ? 'Chiuso'
-                      : '${row['opens_at'].toString().substring(0, 5)} – ${row['closes_at'].toString().substring(0, 5)}';
-                  return Padding(
-                    padding: const EdgeInsets.only(top: 6),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [Text(day), Text(hours)],
-                    ),
-                  );
-                }),
-              ],
-            ),
+          padding: AppSpacing.cardPadding,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              ...snapshot.data!.map((row) {
+                final day = _days[row['weekday'] as int];
+                final hours = row['is_closed'] == true
+                    ? 'Chiuso'
+                    : '${row['opens_at'].toString().substring(0, 5)} – ${row['closes_at'].toString().substring(0, 5)}';
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [Text(day), Text(hours)],
+                  ),
+                );
+              }),
+            ],
           ),
         );
       },
@@ -553,9 +691,9 @@ class _DetailLine extends StatelessWidget {
   Widget build(BuildContext context) {
     final primary = Theme.of(context).colorScheme.primary;
     return ListTile(
-      contentPadding: EdgeInsets.zero,
+      contentPadding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
       leading: Icon(icon, color: primary),
-      title: Text(text),
+      title: Text(text, style: AppTextStyles.bodyMedium),
       onTap: onTap,
     );
   }

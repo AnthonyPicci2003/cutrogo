@@ -28,11 +28,7 @@ class BadgeUploader extends StatefulWidget {
 class _BadgeUploaderState extends State<BadgeUploader> {
   bool _busy = false;
 
-  Color get _categoryColor => switch (widget.category) {
-    BadgeCategory.activities => const Color(0xFF1B4F72),
-    BadgeCategory.discover => const Color(0xFF2E7D5A),
-    BadgeCategory.services => const Color(0xFFE8A020),
-  };
+  Color get _categoryColor => Theme.of(context).colorScheme.primary;
 
   IconData get _categoryIcon => switch (widget.category) {
     BadgeCategory.activities => Icons.storefront_outlined,
@@ -91,7 +87,7 @@ class _BadgeUploaderState extends State<BadgeUploader> {
           AndroidUiSettings(
             toolbarTitle: 'Ritaglia badge',
             toolbarColor: _categoryColor,
-            toolbarWidgetColor: Colors.white,
+            toolbarWidgetColor: Theme.of(context).colorScheme.onPrimary,
             activeControlsWidgetColor: _categoryColor,
             cropStyle: CropStyle.circle,
             lockAspectRatio: true,
@@ -175,8 +171,8 @@ class _BadgeUploaderState extends State<BadgeUploader> {
                 bottom: 0,
                 child: Container(
                   padding: const EdgeInsets.all(3),
-                  decoration: const BoxDecoration(
-                    color: Colors.white,
+                  decoration: BoxDecoration(
+                    color: Theme.of(context).colorScheme.surface,
                     shape: BoxShape.circle,
                   ),
                   child: Icon(

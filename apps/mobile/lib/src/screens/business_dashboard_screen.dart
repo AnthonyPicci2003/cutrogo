@@ -90,6 +90,12 @@ class _BusinessDashboardScreenState extends State<BusinessDashboardScreen> {
 
   void _reload() => setState(() => _businesses = _loadBusinesses());
 
+  Future<void> _refresh() async {
+    final next = _loadBusinesses();
+    setState(() => _businesses = next);
+    await next;
+  }
+
   Future<void> _createRequest() async {
     final client = supabaseOrNull;
     final user = client?.auth.currentUser;
@@ -207,11 +213,31 @@ class _BusinessDashboardScreenState extends State<BusinessDashboardScreen> {
     final client = supabaseOrNull;
     if (client?.auth.currentUser == null) {
       return Scaffold(
-        appBar: AppBar(title: const Text('Area attività')),
+        appBar: AppBar(title: const Text('Le mie attività')),
         body: Center(
-          child: FilledButton(
-            onPressed: () => context.go('/auth'),
-            child: const Text('Accedi per continuare'),
+          child: Padding(
+            padding: AppSpacing.cardPadding,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  Icons.storefront_outlined,
+                  size: 48,
+                  color: Theme.of(context).colorScheme.primary,
+                ),
+                const SizedBox(height: AppSpacing.md),
+                Text(
+                  'Accedi per gestire le tue schede',
+                  textAlign: TextAlign.center,
+                  style: AppTextStyles.headlineSmall,
+                ),
+                const SizedBox(height: AppSpacing.lg),
+                FilledButton(
+                  onPressed: () => context.go('/auth'),
+                  child: const Text('Accedi'),
+                ),
+              ],
+            ),
           ),
         ),
       );
@@ -221,12 +247,14 @@ class _BusinessDashboardScreenState extends State<BusinessDashboardScreen> {
     }
     if (!_isBusinessAccount) {
       return Scaffold(
-        appBar: AppBar(title: const Text('Area attività')),
+        appBar: AppBar(title: const Text('Le mie attività')),
         body: Center(
           child: Padding(
             padding: EdgeInsets.all(24),
             child: Text(
               'Questa sezione è riservata agli account attività o associazione.',
+              textAlign: TextAlign.center,
+              style: AppTextStyles.bodyLarge,
             ),
           ),
         ),
@@ -234,8 +262,13 @@ class _BusinessDashboardScreenState extends State<BusinessDashboardScreen> {
     }
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Area attività'),
+        title: const Text('Le mie attività'),
         actions: [
+          IconButton(
+            tooltip: 'Richiedi una nuova scheda',
+            onPressed: _busy ? null : _createRequest,
+            icon: const Icon(Icons.add_business_outlined),
+          ),
           IconButton(
             tooltip: 'Richiedi associazione a un’attività esistente',
             onPressed: _busy ? null : _requestAssociation,
@@ -243,20 +276,33 @@ class _BusinessDashboardScreenState extends State<BusinessDashboardScreen> {
           ),
         ],
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: _busy ? null : _createRequest,
-        icon: const Icon(Icons.add_business),
-        label: const Text('Invia richiesta'),
-      ),
       body: FutureBuilder<List<Map<String, dynamic>>>(
         future: _businesses,
         builder: (context, snapshot) {
           if (snapshot.hasError) {
             return Center(
               child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: Text(
-                  'Impossibile caricare le schede. Controlla la connessione e riprova.',
+                padding: AppSpacing.cardPadding,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.error_outline_rounded,
+                      size: 48,
+                      color: Theme.of(context).colorScheme.error,
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                    Text(
+                      'Impossibile caricare le schede. Controlla la connessione e riprova.',
+                      textAlign: TextAlign.center,
+                      style: AppTextStyles.bodyMedium,
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                    FilledButton.tonal(
+                      onPressed: _reload,
+                      child: const Text('Riprova'),
+                    ),
+                  ],
                 ),
               ),
             );
@@ -265,27 +311,66 @@ class _BusinessDashboardScreenState extends State<BusinessDashboardScreen> {
             return const Center(child: CircularProgressIndicator());
           }
           if (snapshot.data!.isEmpty) {
-            return const Center(
+            return Center(
               child: Padding(
-                padding: EdgeInsets.all(32),
-                child: Text(
-                  'Non hai ancora richieste o schede. Invia una richiesta per creare una nuova attività.',
-                  textAlign: TextAlign.center,
+                padding: const EdgeInsets.all(AppSpacing.xxxl),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.storefront_outlined,
+                      size: 48,
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                    Text(
+                      'Non hai ancora una scheda attività',
+                      textAlign: TextAlign.center,
+                      style: AppTextStyles.headlineSmall,
+                    ),
+                    const SizedBox(height: AppSpacing.sm),
+                    Text(
+                      'Invia una richiesta per creare o associare la tua attività.',
+                      textAlign: TextAlign.center,
+                      style: AppTextStyles.bodyMedium.copyWith(
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.lg),
+                    FilledButton.icon(
+                      onPressed: _busy ? null : _createRequest,
+                      icon: const Icon(Icons.add_business_outlined),
+                      label: const Text('Richiedi una scheda'),
+                    ),
+                    TextButton(
+                      onPressed: _busy ? null : _requestAssociation,
+                      child: const Text(
+                        'Associa il tuo account a un’attività esistente',
+                      ),
+                    ),
+                  ],
                 ),
               ),
             );
           }
-          return ListView(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
-            children: snapshot.data!
-                .map(
-                  (business) => _BusinessCard(
-                    business: business,
-                    onUpdated: _reload,
-                    onMessage: _showMessage,
-                  ),
-                )
-                .toList(),
+          return RefreshIndicator(
+            onRefresh: _refresh,
+            child: ListView.separated(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.lg,
+                AppSpacing.md,
+                AppSpacing.lg,
+                AppSpacing.huge,
+              ),
+              itemCount: snapshot.data!.length,
+              separatorBuilder: (_, _) => const SizedBox(height: AppSpacing.md),
+              itemBuilder: (context, index) => _BusinessCard(
+                business: snapshot.data![index],
+                onUpdated: _reload,
+                onMessage: _showMessage,
+              ),
+            ),
           );
         },
       ),
@@ -338,34 +423,83 @@ class _BusinessCard extends StatelessWidget {
     final canEdit =
         business['membership_status'] == 'active' &&
         (business['status'] == 'published' || business['status'] == 'draft');
+    final statusColor =
+        _status.contains('respinta') || _status.contains('Rifiutata')
+        ? colors.error
+        : _status.contains('revisione')
+        ? AppPalette.warning
+        : business['membership_status'] == 'active'
+        ? AppPalette.success
+        : colors.onSurfaceVariant;
     return AppPanel(
-      child: ListTile(
-        leading: BadgeUploader(
-          category: BadgeCategory.activities,
-          currentImage: imageUrl,
-          enabled: canEdit,
-          onImageChange: _uploadImage,
-        ),
-        title: Text(business['name'].toString()),
-        subtitle: Text(
-          '$_status${business['address'] == null ? '' : ' · ${business['address']}'}${business['review_note'] == null ? '' : '\nMotivo: ${business['review_note']}'}',
-        ),
-        isThreeLine: true,
-        trailing: canEdit
-            ? PopupMenuButton<String>(
-                onSelected: (action) {
-                  if (action == 'edit') {
-                    _edit(context);
-                  } else {
-                    _manageHours(context);
-                  }
-                },
-                itemBuilder: (_) => const [
-                  PopupMenuItem(value: 'edit', child: Text('Modifica scheda')),
-                  PopupMenuItem(value: 'hours', child: Text('Gestisci orari')),
-                ],
-              )
-            : Icon(Icons.hourglass_top, color: colors.secondary),
+      padding: AppSpacing.cardPadding,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              BadgeUploader(
+                category: BadgeCategory.activities,
+                currentImage: imageUrl,
+                enabled: canEdit,
+                onImageChange: _uploadImage,
+              ),
+              const SizedBox(width: AppSpacing.md),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      business['name'].toString(),
+                      style: AppTextStyles.headlineSmall,
+                    ),
+                    if (business['address'] != null) ...[
+                      const SizedBox(height: AppSpacing.xs),
+                      Text(
+                        business['address'].toString(),
+                        style: AppTextStyles.bodySmall.copyWith(
+                          color: colors.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: AppSpacing.sm),
+                    Chip(
+                      label: Text(_status),
+                      backgroundColor: statusColor.withValues(alpha: .12),
+                      labelStyle: AppTextStyles.labelSmall.copyWith(
+                        color: statusColor,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          if (business['review_note'] != null) ...[
+            const SizedBox(height: AppSpacing.md),
+            Text(
+              'Nota della revisione: ${business['review_note']}',
+              style: AppTextStyles.bodySmall.copyWith(color: colors.error),
+            ),
+          ],
+          if (canEdit) ...[
+            const SizedBox(height: AppSpacing.lg),
+            FilledButton(
+              onPressed: () => _edit(context),
+              child: const Text('Modifica scheda'),
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            OutlinedButton(
+              onPressed: () => _manageHours(context),
+              child: const Text('Gestisci orari'),
+            ),
+            TextButton(
+              onPressed: () =>
+                  context.push('/detail/businesses/${business['id']}'),
+              child: const Text('Anteprima pubblica'),
+            ),
+          ],
+        ],
       ),
     );
   }
@@ -751,10 +885,7 @@ class _HoursManagerState extends State<_HoursManager> {
                   const Expanded(
                     child: Text(
                       'Orari di apertura',
-                      style: TextStyle(
-                        fontSize: 20,
-                        fontWeight: FontWeight.w800,
-                      ),
+                      style: AppTextStyles.headlineLarge,
                     ),
                   ),
                   IconButton(

@@ -43,6 +43,22 @@ void main() {
     expect(find.text('Scopri Cutro'), findsOneWidget);
   });
 
+  testWidgets('discover provides a places map tab', (tester) async {
+    await tester.pumpWidget(const CutroGoApp());
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Scopri').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Mappa'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Mappa schematica'), findsOneWidget);
+    expect(find.text('Luoghi sulla mappa'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.tap(find.text('Home').first);
+    await tester.pumpAndSettle();
+  });
+
   testWidgets('device back from a home detail returns without exit prompt', (
     tester,
   ) async {
@@ -68,24 +84,22 @@ void main() {
     await tester.pumpWidget(const CutroGoApp());
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byTooltip('Profilo'));
+    await tester.tap(find.text('Profilo').first);
     await tester.pumpAndSettle();
 
     expect(find.text('Profilo'), findsNWidgets(2));
-    expect(find.text('I tuoi dati'), findsOneWidget);
+    expect(find.text('Accedi'), findsOneWidget);
     expect(tester.takeException(), isNull);
 
-    await tester.tap(find.text('Tema scuro'));
+    await tester.tap(find.text('Tema'));
     await tester.pumpAndSettle();
-    expect(
-      tester.widget<SwitchListTile>(find.byType(SwitchListTile)).value,
-      isTrue,
-    );
+    await tester.tap(find.text('Scuro'));
+    await tester.pumpAndSettle();
     expect(
       Theme.of(tester.element(find.byType(NavigationBar))).brightness,
       Brightness.dark,
     );
-    await tester.tap(find.text('Tema scuro'));
+    await tester.tap(find.text('Salva'));
     await tester.pumpAndSettle();
 
     await tester.tap(find.byIcon(Icons.home_outlined));
@@ -108,14 +122,18 @@ void main() {
   testWidgets('registration selects account type and asks business name', (
     tester,
   ) async {
-    await tester.pumpWidget(const MaterialApp(home: AuthScreen()));
-    await tester.tap(find.text('Non hai un account? Registrati'));
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: GlobalMaterialLocalizations.delegates,
+        supportedLocales: const [Locale('it'), Locale('en')],
+        home: const AuthScreen(),
+      ),
+    );
+    await tester.tap(find.text('Non hai un account? Crea un account'));
     await tester.pumpAndSettle();
 
     expect(find.text('Tipo di account'), findsOneWidget);
-    await tester.tap(find.byType(DropdownButtonFormField<String>));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Attività o associazione').last);
+    await tester.tap(find.text('Attività o associazione'));
     await tester.pumpAndSettle();
 
     expect(find.text('Nome attività o associazione'), findsOneWidget);
