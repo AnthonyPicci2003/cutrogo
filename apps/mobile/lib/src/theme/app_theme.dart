@@ -1,20 +1,20 @@
 import 'package:material_ui/material_ui.dart';
 
 abstract final class AppPalette {
-  static const brand = Color(0xFF1A6B3C);
-  static const brandLight = Color(0xFF2E8B57);
-  static const brandAccent = Color(0xFFE8F5EC);
-  static const success = Color(0xFF2E7D32);
-  static const warning = Color(0xFFF57C00);
-  static const error = Color(0xFFC62828);
-  static const info = Color(0xFF0277BD);
-  static const grey50 = Color(0xFFFAFAFA);
-  static const grey100 = Color(0xFFF5F5F5);
-  static const grey200 = Color(0xFFEEEEEE);
-  static const grey400 = Color(0xFFBDBDBD);
-  static const grey600 = Color(0xFF757575);
-  static const grey800 = Color(0xFF424242);
-  static const grey900 = Color(0xFF212121);
+  static const brand = Color(0xFF1B4F72);
+  static const brandLight = Color(0xFF5C8AA8);
+  static const brandAccent = Color(0xFFEDF3F7);
+  static const success = Color(0xFF32735E);
+  static const warning = Color(0xFFE8A020);
+  static const error = Color(0xFFC0392B);
+  static const info = Color(0xFF5478AD);
+  static const grey50 = Color(0xFFF7F6F2);
+  static const grey100 = Color(0xFFF1F0EB);
+  static const grey200 = Color(0xFFE2E0D8);
+  static const grey400 = Color(0xFFBEBBB2);
+  static const grey600 = Color(0xFF626B78);
+  static const grey800 = Color(0xFF343948);
+  static const grey900 = Color(0xFF1A1A2E);
 }
 
 abstract final class AppSpacing {
@@ -28,27 +28,28 @@ abstract final class AppSpacing {
   static const huge = 48.0;
   static const pagePadding = EdgeInsets.symmetric(horizontal: lg);
   static const cardPadding = EdgeInsets.all(lg);
+  static const radiusInput = 4.0;
   static const radiusSm = 8.0;
   static const radiusMd = 12.0;
-  static const radiusLg = 16.0;
+  static const radiusLg = 18.0;
   static const radiusFull = 100.0;
 }
 
 abstract final class AppTextStyles {
   static const displayLarge = TextStyle(
-    fontFamily: 'Inter',
+    fontFamily: 'serif',
     fontSize: 28,
     fontWeight: FontWeight.w700,
     height: 1.2,
   );
   static const displayMedium = TextStyle(
-    fontFamily: 'Inter',
+    fontFamily: 'serif',
     fontSize: 24,
     fontWeight: FontWeight.w700,
     height: 1.25,
   );
   static const headlineLarge = TextStyle(
-    fontFamily: 'Inter',
+    fontFamily: 'serif',
     fontSize: 20,
     fontWeight: FontWeight.w600,
     height: 1.3,
@@ -114,27 +115,35 @@ abstract final class AppTheme {
   static ThemeData _build(Brightness brightness) {
     final isDark = brightness == Brightness.dark;
     final primary = isDark ? AppPalette.brandLight : AppPalette.brand;
-    final surface = isDark ? const Color(0xFF1C1C1E) : AppPalette.grey50;
-    final background = isDark ? const Color(0xFF121212) : Colors.white;
-    final onSurface = isDark ? const Color(0xFFF5F5F5) : AppPalette.grey900;
+    final surface = isDark ? const Color(0xFF1C2730) : Colors.white;
+    final background = isDark ? const Color(0xFF121922) : AppPalette.grey50;
+    final onSurface = isDark ? const Color(0xFFF3F4F5) : AppPalette.grey900;
     final onSurfaceVariant = isDark
-        ? const Color(0xFFABABAB)
+        ? const Color(0xFFA9B2BC)
         : AppPalette.grey600;
-    final outline = isDark ? const Color(0xFF2C2C2E) : AppPalette.grey200;
+    final outline = isDark ? const Color(0xFF36424D) : AppPalette.grey200;
     final scheme =
         ColorScheme.fromSeed(
           seedColor: AppPalette.brand,
           brightness: brightness,
         ).copyWith(
           primary: primary,
+          secondary: AppPalette.warning,
           surface: surface,
           onSurface: onSurface,
           onSurfaceVariant: onSurfaceVariant,
+          onSecondary: AppPalette.grey900,
           outline: outline,
           outlineVariant: outline,
+          secondaryContainer: isDark
+              ? const Color(0xFF493713)
+              : const Color(0xFFFFF4DC),
+          onSecondaryContainer: isDark
+              ? const Color(0xFFFFE6B0)
+              : const Color(0xFF80530B),
           error: isDark ? const Color(0xFFEF9A9A) : AppPalette.error,
           primaryContainer: isDark
-              ? const Color(0xFF0D2F1A)
+              ? const Color(0xFF263B4C)
               : AppPalette.brandAccent,
         );
     final baseText = ThemeData(
@@ -183,7 +192,7 @@ abstract final class AppTheme {
         elevation: 0,
         margin: EdgeInsets.zero,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
+          borderRadius: BorderRadius.circular(AppSpacing.radiusLg),
           side: BorderSide(color: outline),
         ),
       ),
@@ -199,15 +208,15 @@ abstract final class AppTheme {
           vertical: AppSpacing.md,
         ),
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(AppSpacing.radiusFull),
+          borderRadius: BorderRadius.circular(AppSpacing.radiusInput),
           borderSide: BorderSide(color: outline),
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(AppSpacing.radiusFull),
+          borderRadius: BorderRadius.circular(AppSpacing.radiusInput),
           borderSide: BorderSide(color: outline),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(AppSpacing.radiusFull),
+          borderRadius: BorderRadius.circular(AppSpacing.radiusInput),
           borderSide: BorderSide(color: primary),
         ),
       ),
@@ -321,7 +330,7 @@ class AppPanel extends StatelessWidget {
     required this.child,
     this.padding = EdgeInsets.zero,
     this.margin = EdgeInsets.zero,
-    this.borderRadius = AppSpacing.radiusMd,
+    this.borderRadius = AppSpacing.radiusLg,
     this.tint,
     this.height,
     super.key,
@@ -338,6 +347,7 @@ class AppPanel extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final radius = BorderRadius.circular(borderRadius);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final background = tint == null
         ? colors.surface
         : Color.alphaBlend(tint!.withValues(alpha: .12), colors.surface);
@@ -349,6 +359,13 @@ class AppPanel extends StatelessWidget {
         color: background,
         borderRadius: radius,
         border: Border.all(color: colors.outline),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: isDark ? .16 : .04),
+            blurRadius: 24,
+            offset: const Offset(0, 8),
+          ),
+        ],
       ),
       child: Material(type: MaterialType.transparency, child: child),
     );

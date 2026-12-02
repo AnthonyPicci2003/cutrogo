@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
@@ -16,10 +18,14 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   final _search = TextEditingController();
+  final _searchFocus = FocusNode();
   late Future<List<Map<String, dynamic>>> _events;
   late Future<List<Map<String, dynamic>>> _businesses;
   late Future<List<Map<String, dynamic>>> _places;
   late Future<List<Map<String, dynamic>>> _services;
+  Timer? _searchDebounce;
+  String _searchQuery = '';
+  Future<List<_HomeSearchResult>>? _searchResults;
 
   @override
   void initState() {
@@ -38,20 +44,54 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<void> _refresh() async {
     setState(_loadSections);
     await Future.wait([_events, _businesses, _places, _services]);
+    if (_searchQuery.isNotEmpty) _searchNow();
   }
 
-  void _searchContent() {
+  void _onSearchChanged(String value) {
+    _searchDebounce?.cancel();
+    setState(() {
+      _searchQuery = value.trim();
+      _searchResults = null;
+    });
+    if (_searchQuery.isNotEmpty) {
+      _searchDebounce = Timer(const Duration(milliseconds: 350), _searchNow);
+    }
+  }
+
+  void _searchNow() {
+    _searchDebounce?.cancel();
     final query = _search.text.trim();
-    context.go(
-      Uri(
-        path: '/discover',
-        queryParameters: {if (query.isNotEmpty) 'q': query},
-      ).toString(),
-    );
+    if (query.isEmpty) return;
+    setState(() {
+      _searchResults = _loadSearchResults(query);
+    });
+  }
+
+  Future<List<_HomeSearchResult>> _loadSearchResults(String query) async {
+    final repository = contentRepository;
+    if (repository == null) return [];
+    final sections = await Future.wait<List<Map<String, dynamic>>>([
+      repository.listEvents(search: query),
+      repository.listBusinesses(search: query),
+      repository.listPlaces(search: query),
+      repository.listServices(search: query),
+    ]);
+    return [
+      for (final item in sections[0])
+        _HomeSearchResult(kind: 'events', item: item),
+      for (final item in sections[1])
+        _HomeSearchResult(kind: 'businesses', item: item),
+      for (final item in sections[2])
+        _HomeSearchResult(kind: 'places', item: item),
+      for (final item in sections[3])
+        _HomeSearchResult(kind: 'services', item: item),
+    ];
   }
 
   @override
   void dispose() {
+    _searchDebounce?.cancel();
+    _searchFocus.dispose();
     _search.dispose();
     super.dispose();
   }
@@ -80,7 +120,7 @@ class _HomeScreenState extends State<HomeScreen> {
         actions: [
           IconButton(
             tooltip: 'Apri la ricerca',
-            onPressed: _searchContent,
+            onPressed: _searchFocus.requestFocus,
             icon: const Icon(Icons.search_rounded),
           ),
         ],
@@ -98,20 +138,33 @@ class _HomeScreenState extends State<HomeScreen> {
           children: [
             TextField(
               controller: _search,
+              focusNode: _searchFocus,
               textInputAction: TextInputAction.search,
-              onSubmitted: (_) => _searchContent(),
+              onChanged: _onSearchChanged,
+              onSubmitted: (_) => _searchNow(),
               decoration: InputDecoration(
                 hintText: 'Cerca attività, luoghi...',
                 prefixIcon: const Icon(Icons.search_rounded),
                 suffixIcon: IconButton(
-                  tooltip: 'Cerca',
-                  onPressed: _searchContent,
-                  icon: const Icon(Icons.arrow_forward_rounded),
+                  tooltip: _searchQuery.isEmpty ? 'Cerca' : 'Cancella ricerca',
+                  onPressed: _searchQuery.isEmpty ? _searchNow : _search.clear,
+                  icon: Icon(
+                    _searchQuery.isEmpty
+                        ? Icons.arrow_forward_rounded
+                        : Icons.close_rounded,
+                  ),
                 ),
               ),
             ),
             const SizedBox(height: AppSpacing.xxl),
+            if (_searchQuery.isNotEmpty)
+              _HomeSearchResults(
+                query: _searchQuery,
+                future: _searchResults,
+                onRetry: _searchNow,
+              ),
             _HomeSection(
+              visible: _searchQuery.isEmpty,
               title: 'Prossimi eventi',
               onSeeAll: () => context.go('/events'),
               future: _events,
@@ -131,8 +184,9 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               ),
             ),
-            const SizedBox(height: AppSpacing.xxl),
+            if (_searchQuery.isEmpty) const SizedBox(height: AppSpacing.xxl),
             _HomeSection(
+              visible: _searchQuery.isEmpty,
               title: 'Attività in evidenza',
               onSeeAll: () => context.go('/businesses'),
               future: _businesses,
@@ -157,8 +211,9 @@ class _HomeScreenState extends State<HomeScreen> {
                 ],
               ),
             ),
-            const SizedBox(height: AppSpacing.xxl),
+            if (_searchQuery.isEmpty) const SizedBox(height: AppSpacing.xxl),
             _HomeSection(
+              visible: _searchQuery.isEmpty,
               title: 'Scopri Cutro',
               onSeeAll: () => context.go('/discover'),
               future: _places,
@@ -182,8 +237,9 @@ class _HomeScreenState extends State<HomeScreen> {
                 },
               ),
             ),
-            const SizedBox(height: AppSpacing.xxl),
+            if (_searchQuery.isEmpty) const SizedBox(height: AppSpacing.xxl),
             _HomeSection(
+              visible: _searchQuery.isEmpty,
               title: 'Servizi utili',
               onSeeAll: () => context.go('/services'),
               future: _services,
@@ -215,12 +271,193 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 }
 
+class _HomeSearchResult {
+  const _HomeSearchResult({required this.kind, required this.item});
+
+  final String kind;
+  final Map<String, dynamic> item;
+}
+
+class _HomeSearchResults extends StatelessWidget {
+  const _HomeSearchResults({
+    required this.query,
+    required this.future,
+    required this.onRetry,
+  });
+
+  final String query;
+  final Future<List<_HomeSearchResult>>? future;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    final results = future;
+    if (results == null) {
+      return const Padding(
+        padding: EdgeInsets.symmetric(vertical: AppSpacing.xxl),
+        child: Center(child: CircularProgressIndicator.adaptive()),
+      );
+    }
+    return FutureBuilder<List<_HomeSearchResult>>(
+      future: results,
+      builder: (context, snapshot) {
+        if (snapshot.hasError) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const _SectionState(
+                icon: Icons.error_outline_rounded,
+                message: 'Ricerca non disponibile. Controlla la connessione.',
+              ),
+              TextButton(onPressed: onRetry, child: const Text('Riprova')),
+            ],
+          );
+        }
+        if (!snapshot.hasData) {
+          return const Padding(
+            padding: EdgeInsets.symmetric(vertical: AppSpacing.xxl),
+            child: Center(child: CircularProgressIndicator.adaptive()),
+          );
+        }
+        final allResults = snapshot.data!;
+        if (allResults.isEmpty) {
+          return _SectionState(
+            icon: Icons.search_off_rounded,
+            message: 'Nessun risultato per «$query».',
+          );
+        }
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Risultati della ricerca', style: AppTextStyles.headlineSmall),
+            const SizedBox(height: AppSpacing.md),
+            for (final kind in const [
+              'events',
+              'businesses',
+              'places',
+              'services',
+            ])
+              _SearchResultGroup(
+                kind: kind,
+                query: query,
+                results: allResults
+                    .where((result) => result.kind == kind)
+                    .toList(),
+              ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _SearchResultGroup extends StatelessWidget {
+  const _SearchResultGroup({
+    required this.kind,
+    required this.query,
+    required this.results,
+  });
+
+  final String kind;
+  final String query;
+  final List<_HomeSearchResult> results;
+
+  String get _title => switch (kind) {
+    'events' => 'Eventi',
+    'businesses' => 'Attività',
+    'places' => 'Luoghi',
+    _ => 'Servizi utili',
+  };
+
+  String get _route => switch (kind) {
+    'events' => '/events',
+    'businesses' => '/businesses',
+    'places' => '/discover',
+    _ => '/services',
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    if (results.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpacing.xl),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(_title, style: AppTextStyles.labelLarge),
+          const SizedBox(height: AppSpacing.sm),
+          for (final result in results.take(4))
+            Padding(
+              padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+              child: _searchResultCard(context, result),
+            ),
+          if (results.length > 4)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton(
+                onPressed: () => context.go(
+                  Uri(path: _route, queryParameters: {'q': query}).toString(),
+                ),
+                child: Text('Vedi tutti i risultati (${results.length})'),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _searchResultCard(BuildContext context, _HomeSearchResult result) {
+    final item = result.item;
+    final (title, subtitle, imagePath, bucket, icon) = switch (kind) {
+      'events' => (
+        _text(item, 'title'),
+        _text(item, 'venue_name'),
+        item['cover_path']?.toString(),
+        'event-media',
+        Icons.event_outlined,
+      ),
+      'businesses' => (
+        _text(item, 'name'),
+        _text(item, 'address'),
+        item['logo_path']?.toString(),
+        'business-media',
+        Icons.storefront_outlined,
+      ),
+      'places' => (
+        _text(item, 'name'),
+        _text(item, 'address'),
+        item['cover_path']?.toString(),
+        'place-media',
+        Icons.place_outlined,
+      ),
+      _ => (
+        _text(item, 'title'),
+        _text(item, 'category'),
+        item['image_path']?.toString(),
+        'service-media',
+        Icons.support_agent_outlined,
+      ),
+    };
+    return _ContentCard(
+      kind: kind,
+      item: item,
+      title: title,
+      subtitle: subtitle,
+      imagePath: imagePath,
+      bucket: bucket,
+      icon: icon,
+      onTap: () => context.push('/detail/$kind/${item['id']}'),
+    );
+  }
+}
+
 class _HomeSection extends StatelessWidget {
   const _HomeSection({
     required this.title,
     required this.future,
     required this.emptyMessage,
     required this.builder,
+    this.visible = true,
     this.onSeeAll,
   });
 
@@ -228,10 +465,12 @@ class _HomeSection extends StatelessWidget {
   final Future<List<Map<String, dynamic>>> future;
   final String emptyMessage;
   final Widget Function(BuildContext, List<Map<String, dynamic>>) builder;
+  final bool visible;
   final VoidCallback? onSeeAll;
 
   @override
   Widget build(BuildContext context) {
+    if (!visible) return const SizedBox.shrink();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -312,10 +551,10 @@ class _EventCard extends StatelessWidget {
     return SizedBox(
       width: 200,
       child: AppPanel(
-        borderRadius: AppSpacing.radiusMd,
+        borderRadius: AppSpacing.radiusLg,
         child: InkWell(
           onTap: onTap,
-          borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
+          borderRadius: BorderRadius.circular(AppSpacing.radiusLg),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -325,7 +564,7 @@ class _EventCard extends StatelessWidget {
                 icon: Icons.event_outlined,
                 height: 120,
                 borderRadius: const BorderRadius.vertical(
-                  top: Radius.circular(AppSpacing.radiusMd),
+                  top: Radius.circular(AppSpacing.radiusLg),
                 ),
               ),
               Padding(
@@ -376,12 +615,12 @@ class _PlaceCard extends StatelessWidget {
     final url = _imageUrl(path, 'place-media');
     final colors = Theme.of(context).colorScheme;
     return AppPanel(
-      borderRadius: AppSpacing.radiusMd,
+      borderRadius: AppSpacing.radiusLg,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
+        borderRadius: BorderRadius.circular(AppSpacing.radiusLg),
         child: ClipRRect(
-          borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
+          borderRadius: BorderRadius.circular(AppSpacing.radiusLg),
           child: Stack(
             fit: StackFit.expand,
             children: [

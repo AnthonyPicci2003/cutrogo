@@ -21,6 +21,30 @@ void main() {
     expect(find.text('Scopri Cutro'), findsOneWidget);
   });
 
+  testWidgets('home search filters results while typing', (tester) async {
+    await tester.pumpWidget(const CutroGoApp());
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextField).first, 'Cutro');
+    await tester.pump();
+    expect(find.text('Scopri Cutro'), findsNothing);
+    expect(find.text('Risultati della ricerca'), findsNothing);
+
+    await tester.pump(const Duration(milliseconds: 350));
+    await tester.pumpAndSettle();
+    expect(find.text('Nessun risultato per «Cutro».'), findsOneWidget);
+    expect(
+      GoRouter.of(
+        tester.element(find.byType(HomeScreen)),
+      ).routeInformationProvider.value.uri.path,
+      '/home',
+    );
+
+    await tester.enterText(find.byType(TextField).first, '');
+    await tester.pumpAndSettle();
+    expect(find.text('Scopri Cutro'), findsOneWidget);
+  });
+
   testWidgets('device back from another section returns to home', (
     tester,
   ) async {

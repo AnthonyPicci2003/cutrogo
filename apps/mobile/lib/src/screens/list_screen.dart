@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
@@ -27,6 +29,7 @@ class ListScreen extends StatefulWidget {
 
 class _ListScreenState extends State<ListScreen> {
   final _search = TextEditingController();
+  Timer? _searchDebounce;
   late Future<List<Map<String, dynamic>>> _items;
   late Future<List<Map<String, dynamic>>> _categories;
   String? _categoryId;
@@ -84,17 +87,38 @@ class _ListScreenState extends State<ListScreen> {
   }
 
   Future<void> _refresh() async {
+    _startRefresh();
+    await _items;
+  }
+
+  void _startRefresh() {
     final next = _load();
     setState(() {
       _moreItems.clear();
       _hasMore = true;
+      _loadingMore = false;
       _items = next;
     });
-    await next;
+  }
+
+  void _onSearchChanged(String _) {
+    _searchDebounce?.cancel();
+    _searchDebounce = Timer(const Duration(milliseconds: 350), () {
+      if (mounted) _startRefresh();
+    });
+  }
+
+  void _searchNow() {
+    _searchDebounce?.cancel();
+    _startRefresh();
   }
 
   Future<void> _loadMore(int loadedCount) async {
-    if (_loadingMore || !_hasMore) return;
+    if (_loadingMore || !_hasMore || (_searchDebounce?.isActive ?? false)) {
+      return;
+    }
+    final searchQuery = _search.text.trim();
+    final categoryId = _categoryId;
     setState(() => _loadingMore = true);
     try {
       final repository = contentRepository;
@@ -102,28 +126,30 @@ class _ListScreenState extends State<ListScreen> {
       final offset = loadedCount + _moreItems.length;
       final page = switch (widget.kind) {
         ListKind.businesses => await repository.listBusinesses(
-          search: _search.text,
-          categoryId: _categoryId,
+          search: searchQuery,
+          categoryId: categoryId,
           offset: offset,
         ),
         ListKind.events => await repository.listEvents(
-          search: _search.text,
-          categoryId: _categoryId,
+          search: searchQuery,
+          categoryId: categoryId,
           offset: offset,
         ),
         ListKind.places => await repository.listPlaces(
-          search: _search.text,
+          search: searchQuery,
           offset: offset,
         ),
         ListKind.services => await repository.listServices(
-          search: _search.text,
+          search: searchQuery,
           offset: offset,
         ),
       };
       if (mounted) {
         setState(() {
-          _moreItems.addAll(page);
-          _hasMore = page.length == 50;
+          if (searchQuery == _search.text.trim() && categoryId == _categoryId) {
+            _moreItems.addAll(page);
+            _hasMore = page.length == 50;
+          }
         });
       }
     } catch (error) {
@@ -140,16 +166,19 @@ class _ListScreenState extends State<ListScreen> {
   }
 
   void _selectCategory(String? categoryId) {
+    _searchDebounce?.cancel();
     setState(() {
       _categoryId = categoryId;
       _moreItems.clear();
       _hasMore = true;
+      _loadingMore = false;
       _items = _load();
     });
   }
 
   @override
   void dispose() {
+    _searchDebounce?.cancel();
     _search.dispose();
     super.dispose();
   }
@@ -182,7 +211,8 @@ class _ListScreenState extends State<ListScreen> {
               ),
               child: TextField(
                 controller: _search,
-                onSubmitted: (_) => _refresh(),
+                onChanged: _onSearchChanged,
+                onSubmitted: (_) => _searchNow(),
                 textInputAction: TextInputAction.search,
                 decoration: InputDecoration(
                   hintText: switch (widget.kind) {
@@ -194,7 +224,7 @@ class _ListScreenState extends State<ListScreen> {
                   prefixIcon: const Icon(Icons.search_rounded),
                   suffixIcon: IconButton(
                     tooltip: 'Cerca',
-                    onPressed: _refresh,
+                    onPressed: _searchNow,
                     icon: const Icon(Icons.arrow_forward_rounded),
                   ),
                 ),
@@ -261,7 +291,7 @@ class _ListScreenState extends State<ListScreen> {
                   ? TabBarView(
                       children: [
                         _buildContentList(hasBackend),
-                        _PlacesMapTab(future: _items, onRetry: _refresh),
+                        _PlacesMapTab(future: _items, onRetry: _startRefresh),
                       ],
                     )
                   : _buildContentList(hasBackend),
@@ -289,7 +319,7 @@ class _ListScreenState extends State<ListScreen> {
             title: 'Caricamento non riuscito',
             message: 'Controlla la connessione e riprova.',
             action: TextButton(
-              onPressed: _refresh,
+              onPressed: _startRefresh,
               child: const Text('Riprova'),
             ),
           );

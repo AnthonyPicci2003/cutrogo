@@ -203,7 +203,9 @@ final _router = GoRouter(
           routes: [
             GoRoute(
               path: '/businesses',
-              builder: (context, state) => const ListScreen.businesses(),
+              builder: (context, state) => ListScreen.businesses(
+                initialSearch: state.uri.queryParameters['q'],
+              ),
             ),
           ],
         ),
@@ -211,7 +213,9 @@ final _router = GoRouter(
           routes: [
             GoRoute(
               path: '/events',
-              builder: (context, state) => const ListScreen.events(),
+              builder: (context, state) => ListScreen.events(
+                initialSearch: state.uri.queryParameters['q'],
+              ),
             ),
           ],
         ),
@@ -229,7 +233,9 @@ final _router = GoRouter(
           routes: [
             GoRoute(
               path: '/services',
-              builder: (context, state) => const ListScreen.services(),
+              builder: (context, state) => ListScreen.services(
+                initialSearch: state.uri.queryParameters['q'],
+              ),
             ),
           ],
         ),
