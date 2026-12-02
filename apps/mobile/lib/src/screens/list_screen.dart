@@ -1,8 +1,11 @@
 import 'dart:async';
 
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flutter_map/flutter_map.dart';
+import 'package:latlong2/latlong.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../data/content_repository.dart';
 import '../theme/app_theme.dart';
@@ -370,17 +373,47 @@ class _ListScreenState extends State<ListScreen> {
   }
 }
 
-class _PlacesMapTab extends StatelessWidget {
+class _PlacesMapTab extends StatefulWidget {
   const _PlacesMapTab({required this.future, required this.onRetry});
 
   final Future<List<Map<String, dynamic>>> future;
   final VoidCallback onRetry;
 
   @override
+  State<_PlacesMapTab> createState() => _PlacesMapTabState();
+}
+
+class _PlacesMapTabState extends State<_PlacesMapTab> {
+  static const _cutroCenter = LatLng(39.0340, 16.9850);
+  final _mapController = MapController();
+
+  void _changeZoom(double amount) {
+    final camera = _mapController.camera;
+    final zoom = (camera.zoom + amount).clamp(5.0, 19.0).toDouble();
+    _mapController.move(camera.center, zoom);
+  }
+
+  void _fitLocations(List<LatLng> coordinates) {
+    if (coordinates.isEmpty) {
+      _mapController.move(_cutroCenter, 13);
+      return;
+    }
+
+    _mapController.fitCamera(
+      CameraFit.coordinates(
+        coordinates: coordinates,
+        padding: const EdgeInsets.fromLTRB(36, 76, 36, 220),
+        maxZoom: 15,
+        minZoom: 8,
+      ),
+    );
+  }
+
+  @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     return FutureBuilder<List<Map<String, dynamic>>>(
-      future: future,
+      future: widget.future,
       builder: (context, snapshot) {
         if (snapshot.hasError) {
           return _EmptyState(
@@ -388,7 +421,7 @@ class _PlacesMapTab extends StatelessWidget {
             title: 'Mappa non disponibile',
             message: 'Controlla la connessione e riprova.',
             action: TextButton(
-              onPressed: onRetry,
+              onPressed: widget.onRetry,
               child: const Text('Riprova'),
             ),
           );
@@ -397,140 +430,272 @@ class _PlacesMapTab extends StatelessWidget {
           return const Center(child: CircularProgressIndicator.adaptive());
         }
         final places = snapshot.data!;
-        final locations = [
-          for (final place in places)
-            if (place['latitude'] is num && place['longitude'] is num) place,
-        ];
-        return Column(
+        final locations = places.where(_hasValidCoordinates).toList();
+        final coordinates = locations.map(_coordinatesFor).toList();
+        final placeIds = places
+            .map((place) => place['id'].toString())
+            .join(',');
+
+        return Stack(
+          fit: StackFit.expand,
           children: [
-            Expanded(
-              child: LayoutBuilder(
-                builder: (context, constraints) => Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    CustomPaint(
-                      painter: _PlacesMapPainter(
-                        background: colors.surface,
-                        roads: colors.outlineVariant,
-                        route: colors.primaryContainer,
+            FlutterMap(
+              key: ValueKey(placeIds),
+              mapController: _mapController,
+              options: MapOptions(
+                initialCenter: _cutroCenter,
+                initialZoom: 13,
+                initialCameraFit: coordinates.isEmpty
+                    ? null
+                    : CameraFit.coordinates(
+                        coordinates: coordinates,
+                        padding: const EdgeInsets.fromLTRB(36, 76, 36, 220),
+                        maxZoom: 15,
+                        minZoom: 8,
                       ),
-                    ),
-                    Positioned(
-                      top: AppSpacing.md,
-                      left: AppSpacing.md,
-                      child: AppPanel(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: AppSpacing.md,
-                          vertical: AppSpacing.sm,
-                        ),
-                        child: Text(
-                          'Mappa schematica',
-                          style: AppTextStyles.labelLarge,
-                        ),
-                      ),
-                    ),
-                    for (var index = 0; index < locations.length; index++)
-                      Positioned(
-                        left: _mapPosition(
-                          locations,
-                          index,
-                          constraints.maxWidth,
-                          true,
-                        ),
-                        top: _mapPosition(
-                          locations,
-                          index,
-                          constraints.maxHeight,
-                          false,
-                        ),
-                        child: IconButton.filled(
-                          tooltip: locations[index]['name'].toString(),
-                          onPressed: () => context.push(
-                            '/detail/places/${locations[index]['id']}',
-                          ),
-                          icon: const Icon(Icons.place_rounded),
-                        ),
-                      ),
-                    if (locations.isEmpty)
-                      Center(
-                        child: AppPanel(
-                          padding: AppSpacing.cardPadding,
-                          child: Text(
-                            'Per mostrare i luoghi sulla mappa servono coordinate nella scheda.',
-                            textAlign: TextAlign.center,
-                            style: AppTextStyles.bodyMedium,
+                minZoom: 5,
+                maxZoom: 19,
+                backgroundColor: colors.surface,
+                backgroundGridOptions: null,
+                keepAlive: true,
+              ),
+              children: [
+                TileLayer(
+                  urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                  userAgentPackageName: 'it.cutrogo.cutrogo_mobile',
+                  maxNativeZoom: 19,
+                  keepBuffer: 1,
+                ),
+                MarkerLayer(
+                  markers: [
+                    for (final place in locations)
+                      Marker(
+                        point: _coordinatesFor(place),
+                        width: 48,
+                        height: 48,
+                        child: Tooltip(
+                          message: place['name']?.toString() ?? 'Apri luogo',
+                          child: Material(
+                            color: colors.primary,
+                            shape: const CircleBorder(),
+                            elevation: 3,
+                            child: InkWell(
+                              customBorder: const CircleBorder(),
+                              onTap: () =>
+                                  context.push('/detail/places/${place['id']}'),
+                              child: Icon(
+                                Icons.place_rounded,
+                                color: colors.onPrimary,
+                                size: 28,
+                              ),
+                            ),
                           ),
                         ),
                       ),
                   ],
                 ),
+                SimpleAttributionLayer.singleLink(
+                  text: '© OpenStreetMap contributors',
+                  onTap: () => launchUrl(
+                    Uri.parse('https://www.openstreetmap.org/copyright'),
+                  ),
+                  alignment: Alignment.topRight,
+                  backgroundColor: colors.surface.withValues(alpha: .92),
+                  foregroundColor: colors.onSurface,
+                ),
+              ],
+            ),
+            Positioned(
+              top: AppSpacing.md,
+              left: AppSpacing.md,
+              child: AppPanel(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.md,
+                  vertical: AppSpacing.sm,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      '${places.length} ${places.length == 1 ? 'luogo' : 'luoghi'}',
+                      style: AppTextStyles.labelLarge,
+                    ),
+                    Text(
+                      '${locations.length} sulla mappa',
+                      style: AppTextStyles.bodySmall.copyWith(
+                        color: colors.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
-            Container(
-              height: 210,
-              decoration: BoxDecoration(
+            Positioned(
+              top: 58,
+              right: AppSpacing.md,
+              child: AppPanel(
+                padding: EdgeInsets.zero,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    IconButton(
+                      tooltip: 'Ingrandisci mappa',
+                      onPressed: () => _changeZoom(1),
+                      icon: const Icon(Icons.add_rounded),
+                    ),
+                    IconButton(
+                      tooltip: 'Riduci mappa',
+                      onPressed: () => _changeZoom(-1),
+                      icon: const Icon(Icons.remove_rounded),
+                    ),
+                    IconButton(
+                      tooltip: 'Mostra tutti i luoghi',
+                      onPressed: () => _fitLocations(coordinates),
+                      icon: const Icon(Icons.center_focus_strong_rounded),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            if (locations.isEmpty)
+              Positioned(
+                top: 76,
+                left: AppSpacing.md,
+                right: AppSpacing.md,
+                child: IgnorePointer(
+                  child: AppPanel(
+                    padding: const EdgeInsets.all(AppSpacing.md),
+                    child: Text(
+                      'Nessun luogo ha coordinate da mostrare. Puoi comunque aprire le schede dall’elenco.',
+                      textAlign: TextAlign.center,
+                      style: AppTextStyles.bodySmall,
+                    ),
+                  ),
+                ),
+              ),
+            DraggableScrollableSheet(
+              initialChildSize: .28,
+              minChildSize: .14,
+              maxChildSize: .72,
+              snap: true,
+              snapSizes: const [.14, .42, .72],
+              builder: (context, scrollController) => Material(
                 color: colors.surface,
-                border: Border(top: BorderSide(color: colors.outline)),
+                elevation: 12,
                 borderRadius: const BorderRadius.vertical(
                   top: Radius.circular(20),
                 ),
-              ),
-              padding: const EdgeInsets.fromLTRB(
-                AppSpacing.lg,
-                AppSpacing.md,
-                AppSpacing.lg,
-                0,
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Luoghi sulla mappa',
-                    style: AppTextStyles.headlineSmall,
-                  ),
-                  const SizedBox(height: AppSpacing.sm),
-                  Expanded(
-                    child: places.isEmpty
-                        ? Center(
-                            child: Text(
-                              'Nessun luogo pubblicato.',
-                              style: AppTextStyles.bodyMedium.copyWith(
-                                color: colors.onSurfaceVariant,
+                clipBehavior: Clip.antiAlias,
+                child: CustomScrollView(
+                  controller: scrollController,
+                  slivers: [
+                    SliverToBoxAdapter(
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(
+                          AppSpacing.lg,
+                          AppSpacing.sm,
+                          AppSpacing.lg,
+                          AppSpacing.sm,
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Center(
+                              child: Container(
+                                width: 38,
+                                height: 4,
+                                decoration: BoxDecoration(
+                                  color: colors.outline,
+                                  borderRadius: BorderRadius.circular(4),
+                                ),
                               ),
                             ),
-                          )
-                        : ListView.separated(
-                            itemCount: places.length,
-                            separatorBuilder: (_, _) => Divider(
+                            const SizedBox(height: AppSpacing.md),
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        'Luoghi sulla mappa',
+                                        style: AppTextStyles.headlineSmall,
+                                      ),
+                                      Text(
+                                        '${locations.length} geolocalizzati · ${places.length} totali',
+                                        style: AppTextStyles.bodySmall.copyWith(
+                                          color: colors.onSurfaceVariant,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                IconButton(
+                                  tooltip: 'Mostra tutti i luoghi',
+                                  onPressed: () => _fitLocations(coordinates),
+                                  icon: const Icon(
+                                    Icons.center_focus_strong_rounded,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    SliverList(
+                      delegate: SliverChildBuilderDelegate((context, index) {
+                        if (places.isEmpty) {
+                          return Padding(
+                            padding: const EdgeInsets.all(AppSpacing.xl),
+                            child: Center(
+                              child: Text(
+                                'Nessun luogo pubblicato.',
+                                style: AppTextStyles.bodyMedium.copyWith(
+                                  color: colors.onSurfaceVariant,
+                                ),
+                              ),
+                            ),
+                          );
+                        }
+
+                        final place = places[index];
+                        return Column(
+                          children: [
+                            ListTile(
+                              contentPadding: const EdgeInsets.symmetric(
+                                horizontal: AppSpacing.lg,
+                              ),
+                              leading: Icon(
+                                _hasValidCoordinates(place)
+                                    ? Icons.place_rounded
+                                    : Icons.location_off_outlined,
+                                color: colors.primary,
+                              ),
+                              title: Text(
+                                place['name']?.toString() ?? '',
+                                style: AppTextStyles.labelLarge,
+                              ),
+                              subtitle: place['address'] == null
+                                  ? null
+                                  : Text(place['address'].toString()),
+                              trailing: const Icon(Icons.chevron_right_rounded),
+                              onTap: () =>
+                                  context.push('/detail/places/${place['id']}'),
+                            ),
+                            Divider(
                               height: 1,
+                              indent: 64,
                               color: colors.outlineVariant,
                             ),
-                            itemBuilder: (context, index) {
-                              final place = places[index];
-                              return ListTile(
-                                contentPadding: EdgeInsets.zero,
-                                leading: Icon(
-                                  Icons.place_outlined,
-                                  color: colors.primary,
-                                ),
-                                title: Text(
-                                  place['name']?.toString() ?? '',
-                                  style: AppTextStyles.labelLarge,
-                                ),
-                                subtitle: place['address'] == null
-                                    ? null
-                                    : Text(place['address'].toString()),
-                                trailing: const Icon(
-                                  Icons.chevron_right_rounded,
-                                ),
-                                onTap: () => context.push(
-                                  '/detail/places/${place['id']}',
-                                ),
-                              );
-                            },
-                          ),
-                  ),
-                ],
+                          ],
+                        );
+                      }, childCount: places.isEmpty ? 1 : places.length),
+                    ),
+                  ],
+                ),
               ),
             ),
           ],
@@ -540,76 +705,23 @@ class _PlacesMapTab extends StatelessWidget {
   }
 }
 
-double _mapPosition(
-  List<Map<String, dynamic>> places,
-  int index,
-  double extent,
-  bool useLongitude,
-) {
-  final values = places
-      .map(
-        (place) =>
-            (useLongitude ? place['longitude'] : place['latitude']) as num,
-      )
-      .map((value) => value.toDouble())
-      .toList();
-  final minimum = values.reduce((a, b) => a < b ? a : b);
-  final maximum = values.reduce((a, b) => a > b ? a : b);
-  final range = maximum - minimum;
-  final value = values[index];
-  final normalized = range == 0
-      ? .5
-      : useLongitude
-      ? (value - minimum) / range
-      : (maximum - value) / range;
-  return AppSpacing.xxxl +
-      normalized * (extent - AppSpacing.huge - AppSpacing.xxxl);
+bool _hasValidCoordinates(Map<String, dynamic> place) {
+  final latitude = place['latitude'];
+  final longitude = place['longitude'];
+  return latitude is num &&
+      longitude is num &&
+      latitude.isFinite &&
+      longitude.isFinite &&
+      latitude >= -90 &&
+      latitude <= 90 &&
+      longitude >= -180 &&
+      longitude <= 180;
 }
 
-class _PlacesMapPainter extends CustomPainter {
-  const _PlacesMapPainter({
-    required this.background,
-    required this.roads,
-    required this.route,
-  });
-
-  final Color background;
-  final Color roads;
-  final Color route;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    canvas.drawColor(background, BlendMode.src);
-    final roadPaint = Paint()
-      ..color = roads.withValues(alpha: .5)
-      ..strokeWidth = 2;
-    final routePaint = Paint()
-      ..color = route
-      ..strokeWidth = 12
-      ..strokeCap = StrokeCap.round;
-    for (var x = -size.height; x < size.width + size.height; x += 72) {
-      canvas.drawLine(
-        Offset(x, 0),
-        Offset(x + size.height, size.height),
-        roadPaint,
-      );
-    }
-    for (var y = 52.0; y < size.height; y += 84) {
-      canvas.drawLine(Offset(0, y), Offset(size.width, y - 28), roadPaint);
-    }
-    canvas.drawLine(
-      Offset(size.width * .1, size.height * .72),
-      Offset(size.width * .84, size.height * .32),
-      routePaint,
-    );
-  }
-
-  @override
-  bool shouldRepaint(_PlacesMapPainter oldDelegate) =>
-      background != oldDelegate.background ||
-      roads != oldDelegate.roads ||
-      route != oldDelegate.route;
-}
+LatLng _coordinatesFor(Map<String, dynamic> place) => LatLng(
+  (place['latitude'] as num).toDouble(),
+  (place['longitude'] as num).toDouble(),
+);
 
 class _ContentTile extends StatelessWidget {
   const _ContentTile({required this.kind, required this.row});

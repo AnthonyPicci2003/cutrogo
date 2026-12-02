@@ -1,3 +1,4 @@
+import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -76,8 +77,11 @@ void main() {
     await tester.tap(find.text('Mappa'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Mappa schematica'), findsOneWidget);
+    expect(find.byType(FlutterMap), findsOneWidget);
+    expect(find.text('© OpenStreetMap contributors'), findsOneWidget);
     expect(find.text('Luoghi sulla mappa'), findsOneWidget);
+    await tester.tap(find.byTooltip('Ingrandisci mappa'));
+    await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
     await tester.tap(find.text('Home').first);
     await tester.pumpAndSettle();
