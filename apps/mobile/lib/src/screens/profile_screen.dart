@@ -29,10 +29,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
     unawaited(_loadAdminRole());
     unawaited(_loadAccountType());
     _authSubscription = supabaseOrNull?.auth.onAuthStateChange.listen((_) {
-      if (mounted) setState(() {});
-      unawaited(_loadAdminRole());
-      unawaited(_loadAccountType());
+      unawaited(_refreshProfile());
     });
+  }
+
+  Future<void> _refreshProfile() async {
+    if (mounted) setState(() {});
+    await Future.wait([_loadAdminRole(), _loadAccountType()]);
+    if (mounted) setState(() {});
   }
 
   Future<void> _loadAccountType() async {
@@ -42,6 +46,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
       if (mounted) {
         setState(() {
           _isBusinessAccount = false;
+          _accountRequestStatus = null;
+          _accountRequestNote = null;
           _accountTypeLoaded = true;
         });
       }
@@ -150,7 +156,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   Future<void> _loadAdminRole() async {
     final client = supabaseOrNull;
-    if (client?.auth.currentUser == null) return;
+    if (client?.auth.currentUser == null) {
+      if (mounted) setState(() => _isAdmin = false);
+      return;
+    }
     try {
       final isAdmin = await client!.rpc('has_admin_role') as bool;
       if (mounted) setState(() => _isAdmin = isAdmin);
@@ -224,7 +233,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
             },
           ),
         );
-        if (mounted) _showMessage('Profilo aggiornato.');
+        if (mounted) {
+          setState(() {});
+          _showMessage('Profilo aggiornato.');
+        }
       }
     } catch (error) {
       debugPrint('CutroGo profile update failed: ${error.runtimeType}');
@@ -302,146 +314,154 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
     return Scaffold(
       appBar: AppBar(centerTitle: true, title: const Text('Il mio profilo')),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 24, 20, 32),
-        children: [
-          Center(
-            child: Container(
-              padding: const EdgeInsets.all(3),
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                border: Border.all(color: colors.primary, width: 3),
-              ),
-              child: CircleAvatar(
-                radius: 37,
-                backgroundColor: colors.primary.withValues(alpha: .1),
-                backgroundImage: avatarUrl == null || avatarUrl.isEmpty
-                    ? null
-                    : NetworkImage(avatarUrl),
-                onBackgroundImageError: avatarUrl == null ? null : (_, _) {},
-                child: avatarUrl == null || avatarUrl.isEmpty
-                    ? Text(
-                        _initials(displayName),
-                        style: TextStyle(
-                          color: colors.primary,
-                          fontSize: 24,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      )
-                    : null,
-              ),
-            ),
-          ),
-          const SizedBox(height: 14),
-          Text(
-            displayName,
-            textAlign: TextAlign.center,
-            style: Theme.of(context).textTheme.titleLarge?.copyWith(
-              fontSize: 20,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-          const SizedBox(height: 2),
-          Text(
-            '@$username',
-            textAlign: TextAlign.center,
-            style: Theme.of(context).textTheme.bodySmall,
-          ),
-          const SizedBox(height: 24),
-          AppPanel(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Column(
-              children: [
-                _ProfileInfoRow(
-                  icon: Icons.mail_outline,
-                  value: user?.email ?? 'Email non disponibile',
+      body: RefreshIndicator(
+        onRefresh: _refreshProfile,
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(20, 24, 20, 32),
+          children: [
+            Center(
+              child: Container(
+                padding: const EdgeInsets.all(3),
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  border: Border.all(color: colors.primary, width: 3),
                 ),
-                Divider(height: 1, color: colors.outlineVariant),
-                _ProfileInfoRow(
-                  icon: Icons.phone_outlined,
-                  value: phone.isEmpty ? 'Aggiungi numero di telefono' : phone,
-                ),
-                Divider(height: 1, color: colors.outlineVariant),
-                _ProfileInfoRow(icon: Icons.location_on_outlined, value: city),
-              ],
-            ),
-          ),
-          const SizedBox(height: 24),
-          if (user == null)
-            FilledButton(
-              onPressed: () => context.push('/auth'),
-              child: const Text('Accedi o registrati'),
-            )
-          else ...[
-            FilledButton(
-              onPressed: () => _editProfile(user),
-              child: const Text('Modifica profilo'),
-            ),
-            const SizedBox(height: 10),
-            if (_accountTypeLoaded && _isBusinessAccount)
-              OutlinedButton(
-                onPressed: () => context.push('/business-dashboard'),
-                child: const Text('Le mie attività'),
-              ),
-            if (_accountTypeLoaded && !_isBusinessAccount) ...[
-              const SizedBox(height: 10),
-              if (_accountRequestStatus == 'pending')
-                const Text(
-                  'Richiesta per account attività in revisione.',
-                  textAlign: TextAlign.center,
-                )
-              else ...[
-                OutlinedButton(
-                  onPressed: _accountRequestSubmitting
+                child: CircleAvatar(
+                  radius: 37,
+                  backgroundColor: colors.primary.withValues(alpha: .1),
+                  backgroundImage: avatarUrl == null || avatarUrl.isEmpty
                       ? null
-                      : _requestBusinessAccountTypeChange,
-                  child: Text(
-                    _accountRequestStatus == 'rejected'
-                        ? 'Invia una nuova richiesta account attività'
-                        : 'Richiedi account attività o associazione',
-                  ),
+                      : NetworkImage(avatarUrl),
+                  onBackgroundImageError: avatarUrl == null ? null : (_, _) {},
+                  child: avatarUrl == null || avatarUrl.isEmpty
+                      ? Text(
+                          _initials(displayName),
+                          style: TextStyle(
+                            color: colors.primary,
+                            fontSize: 24,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        )
+                      : null,
                 ),
-                if (_accountRequestStatus == 'rejected' &&
-                    (_accountRequestNote?.isNotEmpty ?? false))
-                  Padding(
-                    padding: const EdgeInsets.only(top: 6),
-                    child: Text(
-                      'Ultima richiesta respinta: $_accountRequestNote',
-                      textAlign: TextAlign.center,
-                      style: Theme.of(context).textTheme.bodySmall,
-                    ),
-                  ),
-              ],
-            ],
-            if (_isAdmin) ...[
-              const SizedBox(height: 10),
-              OutlinedButton(
-                onPressed: () => context.push('/section-badges'),
-                child: const Text('Personalizza i badge'),
               ),
-            ],
-            const SizedBox(height: 10),
-            OutlinedButton(
-              onPressed: () => context.push('/favorites'),
-              child: const Text('I miei preferiti'),
+            ),
+            const SizedBox(height: 14),
+            Text(
+              displayName,
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                fontSize: 20,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              '@$username',
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.bodySmall,
             ),
             const SizedBox(height: 24),
-            TextButton(
-              onPressed: _signOut,
-              style: TextButton.styleFrom(foregroundColor: colors.error),
-              child: const Text('Esci dall’account'),
-            ),
-            Center(
-              child: TextButton(
-                onPressed: _deleteAccount,
-                style: TextButton.styleFrom(
-                  foregroundColor: colors.onSurfaceVariant,
-                ),
-                child: const Text('Elimina account'),
+            AppPanel(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Column(
+                children: [
+                  _ProfileInfoRow(
+                    icon: Icons.mail_outline,
+                    value: user?.email ?? 'Email non disponibile',
+                  ),
+                  Divider(height: 1, color: colors.outlineVariant),
+                  _ProfileInfoRow(
+                    icon: Icons.phone_outlined,
+                    value: phone.isEmpty
+                        ? 'Aggiungi numero di telefono'
+                        : phone,
+                  ),
+                  Divider(height: 1, color: colors.outlineVariant),
+                  _ProfileInfoRow(
+                    icon: Icons.location_on_outlined,
+                    value: city,
+                  ),
+                ],
               ),
             ),
+            const SizedBox(height: 24),
+            if (user == null)
+              FilledButton(
+                onPressed: () => context.push('/auth'),
+                child: const Text('Accedi o registrati'),
+              )
+            else ...[
+              FilledButton(
+                onPressed: () => _editProfile(user),
+                child: const Text('Modifica profilo'),
+              ),
+              const SizedBox(height: 10),
+              if (_accountTypeLoaded && _isBusinessAccount)
+                OutlinedButton(
+                  onPressed: () => context.push('/business-dashboard'),
+                  child: const Text('Le mie attività'),
+                ),
+              if (_accountTypeLoaded && !_isBusinessAccount) ...[
+                const SizedBox(height: 10),
+                if (_accountRequestStatus == 'pending')
+                  const Text(
+                    'Richiesta per account attività in revisione.',
+                    textAlign: TextAlign.center,
+                  )
+                else ...[
+                  OutlinedButton(
+                    onPressed: _accountRequestSubmitting
+                        ? null
+                        : _requestBusinessAccountTypeChange,
+                    child: Text(
+                      _accountRequestStatus == 'rejected'
+                          ? 'Invia una nuova richiesta account attività'
+                          : 'Richiedi account attività o associazione',
+                    ),
+                  ),
+                  if (_accountRequestStatus == 'rejected' &&
+                      (_accountRequestNote?.isNotEmpty ?? false))
+                    Padding(
+                      padding: const EdgeInsets.only(top: 6),
+                      child: Text(
+                        'Ultima richiesta respinta: $_accountRequestNote',
+                        textAlign: TextAlign.center,
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                    ),
+                ],
+              ],
+              if (_isAdmin) ...[
+                const SizedBox(height: 10),
+                OutlinedButton(
+                  onPressed: () => context.push('/section-badges'),
+                  child: const Text('Personalizza i badge'),
+                ),
+              ],
+              const SizedBox(height: 10),
+              OutlinedButton(
+                onPressed: () => context.push('/favorites'),
+                child: const Text('I miei preferiti'),
+              ),
+              const SizedBox(height: 24),
+              TextButton(
+                onPressed: _signOut,
+                style: TextButton.styleFrom(foregroundColor: colors.error),
+                child: const Text('Esci dall’account'),
+              ),
+              Center(
+                child: TextButton(
+                  onPressed: _deleteAccount,
+                  style: TextButton.styleFrom(
+                    foregroundColor: colors.onSurfaceVariant,
+                  ),
+                  child: const Text('Elimina account'),
+                ),
+              ),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }

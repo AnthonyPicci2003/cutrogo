@@ -254,8 +254,13 @@ class _ExploreTile extends StatelessWidget {
       child: OutlinedButton(
         onPressed: () => context.go(route),
         style: OutlinedButton.styleFrom(
+          backgroundColor: colors.surface,
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
           alignment: Alignment.centerLeft,
+          side: BorderSide(color: colors.outlineVariant),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+          ),
         ),
         child: Row(
           children: [
@@ -381,10 +386,18 @@ class _HomePreview extends StatelessWidget {
             ),
           );
         }
-        return Column(
-          children: items
-              .map((item) => _PreviewCard(item: item, kind: kind, tint: tint))
-              .toList(),
+        return SizedBox(
+          height: 118,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            clipBehavior: Clip.none,
+            itemCount: items.length,
+            separatorBuilder: (_, _) => const SizedBox(width: 12),
+            itemBuilder: (context, index) => SizedBox(
+              width: 292,
+              child: _PreviewCard(item: items[index], kind: kind, tint: tint),
+            ),
+          ),
         );
       },
     );

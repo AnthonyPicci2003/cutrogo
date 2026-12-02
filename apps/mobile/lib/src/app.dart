@@ -64,7 +64,11 @@ class _RootNavigationGuardState extends State<RootNavigationGuard> {
     try {
       final path = _router.routeInformationProvider.value.uri.path;
       if (path != '/home') {
-        _router.go('/home');
+        if (context.canPop()) {
+          context.pop();
+        } else {
+          _router.go('/home');
+        }
         return;
       }
 
@@ -198,7 +202,16 @@ class MainNavigationShell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return RootNavigationGuard(
+    return PopScope<Object?>(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) return;
+        if (navigationShell.currentIndex != 0) {
+          navigationShell.goBranch(0);
+          return;
+        }
+        unawaited(_confirmExit(context));
+      },
       child: Scaffold(
         body: navigationShell,
         bottomNavigationBar: NavigationBar(
@@ -246,5 +259,25 @@ class MainNavigationShell extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  Future<void> _confirmExit(BuildContext context) async {
+    final shouldExit = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Vuoi uscire da CutroGo?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Annulla'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Esci'),
+          ),
+        ],
+      ),
+    );
+    if (shouldExit == true) await SystemNavigator.pop();
   }
 }

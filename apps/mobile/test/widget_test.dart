@@ -37,7 +37,7 @@ void main() {
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
 
-    expect(find.text('Questo mese a'), findsOneWidget);
+    expect(find.text('Scopri Cutro'), findsOneWidget);
   });
 
   testWidgets('device back on home asks before exiting', (tester) async {
