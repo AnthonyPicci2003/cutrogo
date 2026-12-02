@@ -142,7 +142,9 @@ final _router = GoRouter(
           routes: [
             GoRoute(
               path: '/discover',
-              builder: (context, state) => const ListScreen.discover(),
+              builder: (context, state) => ListScreen.discover(
+                initialSearch: state.uri.queryParameters['q'],
+              ),
             ),
           ],
         ),
@@ -216,24 +218,26 @@ class MainNavigationShell extends StatelessWidget {
       child: Scaffold(
         body: navigationShell,
         bottomNavigationBar: NavigationBar(
-          selectedIndex: navigationShell.currentIndex,
-          onDestinationSelected: navigationShell.goBranch,
+          selectedIndex: switch (navigationShell.currentIndex) {
+            0 => 0,
+            2 => 2,
+            3 => 1,
+            5 => 3,
+            _ => 0,
+          },
+          onDestinationSelected: (index) =>
+              navigationShell.goBranch(switch (index) {
+                0 => 0,
+                1 => 3,
+                2 => 2,
+                3 => 5,
+                _ => 0,
+              }),
           destinations: [
             const NavigationDestination(
               icon: Icon(Icons.home_outlined),
               selectedIcon: Icon(Icons.home_rounded),
               label: 'Home',
-            ),
-            NavigationDestination(
-              icon: const SectionBadgeIcon(
-                category: BadgeCategory.activities,
-                fallbackIcon: Icons.storefront_outlined,
-              ),
-              selectedIcon: const SectionBadgeIcon(
-                category: BadgeCategory.activities,
-                fallbackIcon: Icons.storefront_rounded,
-              ),
-              label: 'Attività',
             ),
             const NavigationDestination(
               icon: Icon(Icons.event_outlined),
@@ -249,18 +253,7 @@ class MainNavigationShell extends StatelessWidget {
                 category: BadgeCategory.discover,
                 fallbackIcon: Icons.explore_rounded,
               ),
-              label: 'Scopri',
-            ),
-            NavigationDestination(
-              icon: const SectionBadgeIcon(
-                category: BadgeCategory.services,
-                fallbackIcon: Icons.support_agent_outlined,
-              ),
-              selectedIcon: const SectionBadgeIcon(
-                category: BadgeCategory.services,
-                fallbackIcon: Icons.support_agent_rounded,
-              ),
-              label: 'Servizi',
+              label: 'Esplora',
             ),
             const NavigationDestination(
               icon: Icon(Icons.person_outline),

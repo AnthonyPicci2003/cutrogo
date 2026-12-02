@@ -1,10 +1,12 @@
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:cached_network_image/cached_network_image.dart';
 
 import '../data/content_repository.dart';
 import '../theme/app_theme.dart';
 import '../widgets/badge_uploader.dart';
 import '../widgets/section_badge_icon.dart';
+import '../../main.dart';
 
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
@@ -55,6 +57,7 @@ class _HomeContent extends StatefulWidget {
 }
 
 class _HomeContentState extends State<_HomeContent> {
+  final _searchController = TextEditingController();
   Future<List<Map<String, dynamic>>>? _eventsFuture;
   Future<List<Map<String, dynamic>>>? _businessesFuture;
   Future<List<Map<String, dynamic>>>? _placesFuture;
@@ -73,6 +76,21 @@ class _HomeContentState extends State<_HomeContent> {
     _businessesFuture = repository.listBusinesses();
     _placesFuture = repository.listPlaces();
     _servicesFuture = repository.listServices();
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  void _searchCatalog(String value) {
+    final query = value.trim();
+    final uri = Uri(
+      path: '/discover',
+      queryParameters: {if (query.isNotEmpty) 'q': query},
+    );
+    context.go(uri.toString());
   }
 
   Future<void> _refresh() async {
@@ -102,7 +120,11 @@ class _HomeContentState extends State<_HomeContent> {
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.fromLTRB(20, 20, 20, 32),
         children: [
-          _HomeHero(colors: colors),
+          _HomeHero(
+            colors: colors,
+            controller: _searchController,
+            onSubmitted: _searchCatalog,
+          ),
           const SizedBox(height: 20),
           const _ExploreGrid(),
           if (repository == null) ...[
@@ -141,9 +163,15 @@ class _HomeContentState extends State<_HomeContent> {
 }
 
 class _HomeHero extends StatelessWidget {
-  const _HomeHero({required this.colors});
+  const _HomeHero({
+    required this.colors,
+    required this.controller,
+    required this.onSubmitted,
+  });
 
   final ColorScheme colors;
+  final TextEditingController controller;
+  final ValueChanged<String> onSubmitted;
 
   @override
   Widget build(BuildContext context) {
@@ -165,6 +193,16 @@ class _HomeHero extends StatelessWidget {
             'Eventi, attività, luoghi e servizi utili per vivere ogni giorno la comunità.',
             style: textTheme.bodyLarge?.copyWith(
               color: colors.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: 16),
+          TextField(
+            controller: controller,
+            textInputAction: TextInputAction.search,
+            onSubmitted: onSubmitted,
+            decoration: const InputDecoration(
+              hintText: 'Cerca eventi, attività o luoghi',
+              prefixIcon: Icon(Icons.search),
             ),
           ),
           const SizedBox(height: 18),
@@ -492,6 +530,25 @@ class _PreviewCard extends StatelessWidget {
     final startsAt = isEvent
         ? DateTime.tryParse(item['starts_at']?.toString() ?? '')?.toLocal()
         : null;
+    final imagePath =
+        (isEvent
+                ? item['cover_path']
+                : isService
+                ? item['image_path']
+                : kind == _PreviewKind.businesses
+                ? item['logo_path']
+                : item['cover_path'])
+            ?.toString();
+    final bucket = isEvent
+        ? 'event-media'
+        : isService
+        ? 'service-media'
+        : kind == _PreviewKind.businesses
+        ? 'business-media'
+        : 'place-media';
+    final imageUrl = imagePath == null || supabaseOrNull == null
+        ? null
+        : supabaseOrNull!.storage.from(bucket).getPublicUrl(imagePath);
 
     return Semantics(
       button: true,
@@ -505,21 +562,20 @@ class _PreviewCard extends StatelessWidget {
             horizontal: 14,
             vertical: 6,
           ),
-          leading: startsAt == null
-              ? CircleAvatar(
-                  backgroundColor: colors.primary.withValues(alpha: .1),
-                  child: Icon(
-                    isService
-                        ? Icons.support_agent_outlined
-                        : kind == _PreviewKind.places
-                        ? Icons.place_outlined
-                        : kind == _PreviewKind.businesses
-                        ? Icons.storefront_outlined
-                        : Icons.event_outlined,
-                    color: colors.primary,
+          leading: startsAt != null
+              ? _EventDate(date: startsAt)
+              : imageUrl != null
+              ? ClipRRect(
+                  borderRadius: BorderRadius.circular(10),
+                  child: CachedNetworkImage(
+                    imageUrl: imageUrl,
+                    width: 58,
+                    height: 58,
+                    fit: BoxFit.cover,
+                    errorWidget: (_, _, _) => _TypeIcon(kind: kind),
                   ),
                 )
-              : _EventDate(date: startsAt),
+              : _TypeIcon(kind: kind),
           title: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis),
           subtitle: Text(
             [
@@ -587,6 +643,27 @@ class _EventDate extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _TypeIcon extends StatelessWidget {
+  const _TypeIcon({required this.kind});
+
+  final _PreviewKind kind;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final icon = switch (kind) {
+      _PreviewKind.businesses => Icons.storefront_outlined,
+      _PreviewKind.places => Icons.place_outlined,
+      _PreviewKind.services => Icons.support_agent_outlined,
+      _PreviewKind.events => Icons.event_outlined,
+    };
+    return CircleAvatar(
+      backgroundColor: colors.primary.withValues(alpha: .1),
+      child: Icon(icon, color: colors.primary),
     );
   }
 }

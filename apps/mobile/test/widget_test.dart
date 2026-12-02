@@ -18,7 +18,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('CutroGo'), findsOneWidget);
-    expect(find.textContaining('Anteprima: collega Supabase'), findsOneWidget);
+    expect(find.text('Scopri Cutro'), findsOneWidget);
   });
 
   testWidgets('device back from another section returns to home', (

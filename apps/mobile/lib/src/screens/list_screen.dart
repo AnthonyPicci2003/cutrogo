@@ -11,12 +11,17 @@ import '../../main.dart';
 enum ListKind { businesses, events, places, services }
 
 class ListScreen extends StatefulWidget {
-  const ListScreen.businesses({super.key}) : kind = ListKind.businesses;
-  const ListScreen.events({super.key}) : kind = ListKind.events;
-  const ListScreen.discover({super.key}) : kind = ListKind.places;
-  const ListScreen.services({super.key}) : kind = ListKind.services;
+  const ListScreen.businesses({super.key, this.initialSearch})
+    : kind = ListKind.businesses;
+  const ListScreen.events({super.key, this.initialSearch})
+    : kind = ListKind.events;
+  const ListScreen.discover({super.key, this.initialSearch})
+    : kind = ListKind.places;
+  const ListScreen.services({super.key, this.initialSearch})
+    : kind = ListKind.services;
 
   final ListKind kind;
+  final String? initialSearch;
 
   @override
   State<ListScreen> createState() => _ListScreenState();
@@ -41,6 +46,7 @@ class _ListScreenState extends State<ListScreen> {
   @override
   void initState() {
     super.initState();
+    _search.text = widget.initialSearch ?? '';
     _items = _load();
     _categories = _loadCategories();
   }
