@@ -40,7 +40,10 @@ type EditorSection = {
   includeCategories?: boolean;
 };
 
-const editorSections: Record<"businesses" | "events", readonly EditorSection[]> = {
+const editorSections: Record<
+  "businesses" | "events" | "places" | "services",
+  readonly EditorSection[]
+> = {
   businesses: [
     {
       title: "Informazioni principali",
@@ -91,6 +94,46 @@ const editorSections: Record<"businesses" | "events", readonly EditorSection[]> 
       title: "Locandina e pubblicazione",
       description: "Completa la scheda con l’immagine e lo stato di visibilità.",
       fields: ["cover_path", "status"],
+      columns: 2,
+    },
+  ],
+  places: [
+    {
+      title: "Informazioni principali",
+      description: "Dai un nome chiaro al luogo e descrivine il valore per chi visita Cutro.",
+      fields: ["name", "municipality_id", "description"],
+      columns: 2,
+    },
+    {
+      title: "Posizione e contatti",
+      description: "Indica dove si trova il luogo e aggiungi un riferimento online.",
+      fields: ["address", "website_url"],
+      columns: 2,
+    },
+    {
+      title: "Immagine e pubblicazione",
+      description: "Scegli un’immagine rappresentativa e imposta la visibilità della scheda.",
+      fields: ["cover_path", "status"],
+      columns: 2,
+    },
+  ],
+  services: [
+    {
+      title: "Informazioni servizio",
+      description: "Identifica il servizio, il comune di riferimento e la categoria.",
+      fields: ["title", "municipality_id", "category", "description"],
+      columns: 2,
+    },
+    {
+      title: "Contatti e sede",
+      description: "Aggiungi i riferimenti utili per contattare o raggiungere il servizio.",
+      fields: ["phone", "website_url", "address"],
+      columns: 2,
+    },
+    {
+      title: "Fonte, verifica e pubblicazione",
+      description: "Indica la fonte, la data di verifica e lo stato di pubblicazione.",
+      fields: ["source_url", "verified_at", "image_path", "status"],
       columns: 2,
     },
   ],
@@ -175,15 +218,17 @@ export function ResourceManager({
   const fields = definition.fields;
   const isEventList = managedResource === "events";
   const isBusinessHours = managedResource === "business-hours";
-  const isWideForm =
-    managedResource === "businesses" ||
-    managedResource === "business-hours" ||
-    isEventList;
+  const isPlacesList = managedResource === "places";
+  const isServicesList = managedResource === "services";
   const activeEditorSections =
-    managedResource === "businesses" || managedResource === "events"
+    managedResource === "businesses" ||
+    managedResource === "events" ||
+    managedResource === "places" ||
+    managedResource === "services"
       ? editorSections[managedResource]
       : null;
   const isEditor = activeEditorSections !== null;
+  const isWideForm = isBusinessHours || isEditor;
   const currentRecords = isBusinessHours ? loadedBusinessHours : loadedRecords;
   const businessNames = new Map(
     (options.businesses ?? []).map((business) => [
@@ -532,7 +577,11 @@ export function ResourceManager({
                     ? "Nuovo evento"
                     : isBusinessManager
                       ? "Nuova attività"
-                      : "Nuovo record"}
+                      : isPlacesList
+                        ? "Nuovo luogo"
+                        : isServicesList
+                          ? "Nuovo servizio utile"
+                          : "Nuovo record"}
             </p>
             <h2>
               {editing
@@ -543,13 +592,21 @@ export function ResourceManager({
                     ? "Crea evento"
                     : isBusinessManager
                       ? "Crea attività"
-                      : "Crea scheda"}
+                      : isPlacesList
+                        ? "Crea luogo"
+                        : isServicesList
+                          ? "Crea servizio utile"
+                          : "Crea scheda"}
             </h2>
             {isEditor && (
               <p className="muted">
                 {isEventList
                   ? "Organizza i dettagli in pochi passaggi. I campi contrassegnati con * sono obbligatori."
-                  : "Compila i dati essenziali della scheda. I campi contrassegnati con * sono obbligatori."}
+                  : isPlacesList
+                    ? "Raccogli in modo chiaro le informazioni necessarie per visitare il luogo."
+                    : isServicesList
+                      ? "Organizza i riferimenti pratici e le informazioni di verifica del servizio."
+                    : "Compila i dati essenziali della scheda. I campi contrassegnati con * sono obbligatori."}
               </p>
             )}
           </div>
@@ -643,7 +700,11 @@ export function ResourceManager({
                     ? "Crea evento"
                     : isBusinessManager
                       ? "Crea attività"
-                      : "Salva"}
+                      : isPlacesList
+                        ? "Crea luogo"
+                        : isServicesList
+                          ? "Crea servizio utile"
+                          : "Salva"}
             </button>
             {editing && (
               <button
