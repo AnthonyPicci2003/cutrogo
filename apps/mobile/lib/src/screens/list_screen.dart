@@ -294,7 +294,14 @@ class _ListScreenState extends State<ListScreen> {
                   ? TabBarView(
                       children: [
                         _buildContentList(hasBackend),
-                        _PlacesMapTab(future: _items, onRetry: _startRefresh),
+                        PlacesMapTab(
+                          future: _items,
+                          additionalPlaces: _moreItems,
+                          hasMore: _hasMore,
+                          isLoadingMore: _loadingMore,
+                          onLoadMore: _loadMore,
+                          onRetry: _startRefresh,
+                        ),
                       ],
                     )
                   : _buildContentList(hasBackend),
@@ -373,19 +380,69 @@ class _ListScreenState extends State<ListScreen> {
   }
 }
 
-class _PlacesMapTab extends StatefulWidget {
-  const _PlacesMapTab({required this.future, required this.onRetry});
+class PlacesMapTab extends StatefulWidget {
+  const PlacesMapTab({
+    super.key,
+    required this.future,
+    required this.additionalPlaces,
+    required this.hasMore,
+    required this.isLoadingMore,
+    required this.onLoadMore,
+    required this.onRetry,
+    this.tileProvider,
+  });
 
   final Future<List<Map<String, dynamic>>> future;
+  final List<Map<String, dynamic>> additionalPlaces;
+  final bool hasMore;
+  final bool isLoadingMore;
+  final Future<void> Function(int loadedCount) onLoadMore;
   final VoidCallback onRetry;
+  final TileProvider? tileProvider;
 
   @override
-  State<_PlacesMapTab> createState() => _PlacesMapTabState();
+  State<PlacesMapTab> createState() => _PlacesMapTabState();
 }
 
-class _PlacesMapTabState extends State<_PlacesMapTab> {
+class _PlacesMapTabState extends State<PlacesMapTab> {
   static const _cutroCenter = LatLng(39.0340, 16.9850);
   final _mapController = MapController();
+  final _tileResetController = StreamController<void>.broadcast();
+  bool _tileLoadFailed = false;
+
+  @override
+  void didUpdateWidget(covariant PlacesMapTab oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.future != widget.future) _tileLoadFailed = false;
+  }
+
+  @override
+  void dispose() {
+    _tileResetController.close();
+    super.dispose();
+  }
+
+  void _handleTileError(TileImage _, Object _, StackTrace? _) {
+    if (!mounted || _tileLoadFailed) return;
+    setState(() => _tileLoadFailed = true);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: const Text(
+            'Alcune tessere della mappa non sono state caricate. Controlla la connessione.',
+          ),
+          action: SnackBarAction(label: 'Riprova', onPressed: _retryTiles),
+        ),
+      );
+    });
+  }
+
+  void _retryTiles() {
+    if (!mounted) return;
+    setState(() => _tileLoadFailed = false);
+    _tileResetController.add(null);
+  }
 
   void _changeZoom(double amount) {
     final camera = _mapController.camera;
@@ -429,81 +486,99 @@ class _PlacesMapTabState extends State<_PlacesMapTab> {
         if (!snapshot.hasData) {
           return const Center(child: CircularProgressIndicator.adaptive());
         }
-        final places = snapshot.data!;
+        final places = [...snapshot.data!, ...widget.additionalPlaces];
         final locations = places.where(_hasValidCoordinates).toList();
         final coordinates = locations.map(_coordinatesFor).toList();
         final placeIds = places
             .map((place) => place['id'].toString())
             .join(',');
+        final hasMore = widget.hasMore && places.length >= 50;
 
         return Stack(
           fit: StackFit.expand,
           children: [
-            FlutterMap(
-              key: ValueKey(placeIds),
-              mapController: _mapController,
-              options: MapOptions(
-                initialCenter: _cutroCenter,
-                initialZoom: 13,
-                initialCameraFit: coordinates.isEmpty
-                    ? null
-                    : CameraFit.coordinates(
-                        coordinates: coordinates,
-                        padding: const EdgeInsets.fromLTRB(36, 76, 36, 220),
-                        maxZoom: 15,
-                        minZoom: 8,
-                      ),
-                minZoom: 5,
-                maxZoom: 19,
-                backgroundColor: colors.surface,
-                backgroundGridOptions: null,
-                keepAlive: true,
-              ),
-              children: [
-                TileLayer(
-                  urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                  userAgentPackageName: 'it.cutrogo.cutrogo_mobile',
-                  maxNativeZoom: 19,
-                  keepBuffer: 1,
+            Semantics(
+              container: true,
+              explicitChildNodes: true,
+              label: 'Mappa interattiva dei luoghi di Cutro',
+              child: FlutterMap(
+                key: ValueKey(placeIds),
+                mapController: _mapController,
+                options: MapOptions(
+                  initialCenter: _cutroCenter,
+                  initialZoom: 13,
+                  initialCameraFit: coordinates.isEmpty
+                      ? null
+                      : CameraFit.coordinates(
+                          coordinates: coordinates,
+                          padding: const EdgeInsets.fromLTRB(36, 76, 36, 220),
+                          maxZoom: 15,
+                          minZoom: 8,
+                        ),
+                  minZoom: 5,
+                  maxZoom: 19,
+                  backgroundColor: colors.surface,
+                  backgroundGridOptions: null,
+                  keepAlive: true,
                 ),
-                MarkerLayer(
-                  markers: [
-                    for (final place in locations)
-                      Marker(
-                        point: _coordinatesFor(place),
-                        width: 48,
-                        height: 48,
-                        child: Tooltip(
-                          message: place['name']?.toString() ?? 'Apri luogo',
-                          child: Material(
-                            color: colors.primary,
-                            shape: const CircleBorder(),
-                            elevation: 3,
-                            child: InkWell(
-                              customBorder: const CircleBorder(),
-                              onTap: () =>
-                                  context.push('/detail/places/${place['id']}'),
-                              child: Icon(
-                                Icons.place_rounded,
-                                color: colors.onPrimary,
-                                size: 28,
+                children: [
+                  TileLayer(
+                    urlTemplate:
+                        'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                    userAgentPackageName: 'it.cutrogo.cutrogo_mobile',
+                    tileProvider: widget.tileProvider,
+                    maxNativeZoom: 19,
+                    keepBuffer: 1,
+                    reset: _tileResetController.stream,
+                    errorTileCallback: _handleTileError,
+                    evictErrorTileStrategy: EvictErrorTileStrategy.notVisible,
+                  ),
+                  MarkerLayer(
+                    markers: [
+                      for (final place in locations)
+                        Marker(
+                          point: _coordinatesFor(place),
+                          width: 48,
+                          height: 48,
+                          child: Semantics(
+                            button: true,
+                            label:
+                                'Apri ${place['name']?.toString() ?? 'luogo'}',
+                            child: Tooltip(
+                              message:
+                                  place['name']?.toString() ?? 'Apri luogo',
+                              child: Material(
+                                color: colors.primary,
+                                shape: const CircleBorder(),
+                                elevation: 3,
+                                child: InkWell(
+                                  customBorder: const CircleBorder(),
+                                  onTap: () => context.push(
+                                    '/detail/places/${place['id']}',
+                                  ),
+                                  child: Icon(
+                                    Icons.place_rounded,
+                                    color: colors.onPrimary,
+                                    size: 28,
+                                  ),
+                                ),
                               ),
                             ),
                           ),
                         ),
-                      ),
-                  ],
-                ),
-                SimpleAttributionLayer.singleLink(
-                  text: '© OpenStreetMap contributors',
-                  onTap: () => launchUrl(
-                    Uri.parse('https://www.openstreetmap.org/copyright'),
+                    ],
                   ),
-                  alignment: Alignment.topRight,
-                  backgroundColor: colors.surface.withValues(alpha: .92),
-                  foregroundColor: colors.onSurface,
-                ),
-              ],
+                  SimpleAttributionLayer.singleLink(
+                    text: '© OpenStreetMap contributors',
+                    onTap: () => launchUrl(
+                      Uri.parse('https://www.openstreetmap.org/copyright'),
+                    ),
+                    alignment: Alignment.topRight,
+                    backgroundColor: colors.surface.withValues(alpha: .92),
+                    foregroundColor: colors.onSurface,
+                  ),
+                ],
+              ),
             ),
             Positioned(
               top: AppSpacing.md,
@@ -518,7 +593,7 @@ class _PlacesMapTabState extends State<_PlacesMapTab> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Text(
-                      '${places.length} ${places.length == 1 ? 'luogo' : 'luoghi'}',
+                      '${places.length} ${places.length == 1 ? 'luogo' : 'luoghi'} caricati',
                       style: AppTextStyles.labelLarge,
                     ),
                     Text(
@@ -624,7 +699,7 @@ class _PlacesMapTabState extends State<_PlacesMapTab> {
                                         style: AppTextStyles.headlineSmall,
                                       ),
                                       Text(
-                                        '${locations.length} geolocalizzati · ${places.length} totali',
+                                        '${locations.length} geolocalizzati · ${places.length} caricati${hasMore ? ' · altri disponibili' : ''}',
                                         style: AppTextStyles.bodySmall.copyWith(
                                           color: colors.onSurfaceVariant,
                                         ),
@@ -641,6 +716,33 @@ class _PlacesMapTabState extends State<_PlacesMapTab> {
                                 ),
                               ],
                             ),
+                            if (hasMore) ...[
+                              const SizedBox(height: AppSpacing.sm),
+                              SizedBox(
+                                width: double.infinity,
+                                child: OutlinedButton.icon(
+                                  onPressed: widget.isLoadingMore
+                                      ? null
+                                      : () => widget.onLoadMore(
+                                          snapshot.data!.length,
+                                        ),
+                                  icon: widget.isLoadingMore
+                                      ? const SizedBox(
+                                          width: 18,
+                                          height: 18,
+                                          child: CircularProgressIndicator(
+                                            strokeWidth: 2,
+                                          ),
+                                        )
+                                      : const Icon(Icons.expand_more_rounded),
+                                  label: Text(
+                                    widget.isLoadingMore
+                                        ? 'Caricamento…'
+                                        : 'Carica altri luoghi',
+                                  ),
+                                ),
+                              ),
+                            ],
                           ],
                         ),
                       ),

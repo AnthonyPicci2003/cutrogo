@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:cutrogo_mobile/src/app.dart';
 import 'package:cutrogo_mobile/src/screens/auth_screen.dart';
 import 'package:cutrogo_mobile/src/screens/home_screen.dart';
+import 'package:cutrogo_mobile/src/screens/list_screen.dart';
 import 'package:cutrogo_mobile/src/widgets/business_account_request_dialog.dart';
 
 void main() {
@@ -80,11 +81,145 @@ void main() {
     expect(find.byType(FlutterMap), findsOneWidget);
     expect(find.text('© OpenStreetMap contributors'), findsOneWidget);
     expect(find.text('Luoghi sulla mappa'), findsOneWidget);
+    final semantics = tester.ensureSemantics();
+    expect(
+      find.bySemanticsLabel('Mappa interattiva dei luoghi di Cutro'),
+      findsOneWidget,
+    );
+    await tester.tap(find.byTooltip('Ingrandisci mappa'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    semantics.dispose();
+    await tester.tap(find.text('Home').first);
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('map controls fit a compact screen with larger text', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 720);
+    tester.view.devicePixelRatio = 1;
+    tester.binding.platformDispatcher.textScaleFactorTestValue = 1.4;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(
+      tester.binding.platformDispatcher.clearTextScaleFactorTestValue,
+    );
+
+    await tester.pumpWidget(const CutroGoApp());
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Scopri').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Mappa'));
+    await tester.pumpAndSettle();
+
+    expect(find.byTooltip('Ingrandisci mappa'), findsOneWidget);
     await tester.tap(find.byTooltip('Ingrandisci mappa'));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
     await tester.tap(find.text('Home').first);
     await tester.pumpAndSettle();
+  });
+
+  testWidgets('map loads the next page of places when requested', (
+    tester,
+  ) async {
+    final firstPage = List.generate(
+      50,
+      (index) => <String, dynamic>{
+        'id': 'place-$index',
+        'name': 'Luogo $index',
+        'latitude': 39.034 + index * .0001,
+        'longitude': 16.985 + index * .0001,
+      },
+    );
+    final future = Future.value(firstPage);
+    var additionalPlaces = <Map<String, dynamic>>[];
+    var hasMore = true;
+    var loadMoreCalls = 0;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: StatefulBuilder(
+            builder: (context, setState) => PlacesMapTab(
+              future: future,
+              additionalPlaces: additionalPlaces,
+              hasMore: hasMore,
+              isLoadingMore: false,
+              onLoadMore: (loadedCount) async {
+                expect(loadedCount, 50);
+                loadMoreCalls++;
+                setState(() {
+                  additionalPlaces = [
+                    {
+                      'id': 'place-50',
+                      'name': 'Luogo 50',
+                      'latitude': 39.04,
+                      'longitude': 16.99,
+                    },
+                  ];
+                  hasMore = false;
+                });
+              },
+              onRetry: () {},
+              tileProvider: _AssetTileProvider(),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('50 luoghi caricati'), findsOneWidget);
+    final loadMoreButton = tester.widget<OutlinedButton>(
+      find.widgetWithText(OutlinedButton, 'Carica altri luoghi'),
+    );
+    loadMoreButton.onPressed!();
+    await tester.pumpAndSettle();
+
+    expect(loadMoreCalls, 1);
+    expect(find.text('51 luoghi caricati'), findsOneWidget);
+    expect(find.bySemanticsLabel('Apri Luogo 50'), findsOneWidget);
+    expect(find.text('Carica altri luoghi'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('map reports tile failures and offers an accessible retry', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: PlacesMapTab(
+            future: Future.value(const []),
+            additionalPlaces: const [],
+            hasMore: false,
+            isLoadingMore: false,
+            onLoadMore: (_) async {},
+            onRetry: () {},
+            tileProvider: _FailingTileProvider(),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text(
+        'Alcune tessere della mappa non sono state caricate. Controlla la connessione.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('Riprova'), findsOneWidget);
+    await tester.tap(find.text('Riprova'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('device back from a home detail returns without exit prompt', (
@@ -191,6 +326,14 @@ void main() {
 
     await tester.tap(find.text('Apri richiesta'));
     await tester.pumpAndSettle();
+    await tester.tap(find.text('Invia richiesta'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Inserisci il nome dell’attività o associazione.'),
+      findsOneWidget,
+    );
+    expect(submittedName, isNull);
+
     await tester.enterText(find.byType(TextField), 'Bottega di Cutro');
     await tester.tap(find.text('Invia richiesta'));
     await tester.pumpAndSettle();
@@ -198,4 +341,46 @@ void main() {
     expect(submittedName, 'Bottega di Cutro');
     expect(tester.takeException(), isNull);
   });
+}
+
+class _FailingTileProvider extends TileProvider {
+  bool _hasFailed = false;
+
+  @override
+  ImageProvider<Object> getImage(
+    TileCoordinates coordinates,
+    TileLayer options,
+  ) {
+    if (!_hasFailed) {
+      _hasFailed = true;
+      return _FailingImageProvider();
+    }
+    return const AssetImage('assets/cutrogo-icon-192.png');
+  }
+}
+
+class _FailingImageProvider extends ImageProvider<_FailingImageProvider> {
+  @override
+  ImageStreamCompleter loadImage(
+    _FailingImageProvider key,
+    ImageDecoderCallback decode,
+  ) => _FailingImageStreamCompleter();
+
+  @override
+  Future<_FailingImageProvider> obtainKey(ImageConfiguration _) =>
+      Future.error(StateError('Offline'));
+}
+
+class _FailingImageStreamCompleter extends ImageStreamCompleter {
+  _FailingImageStreamCompleter() {
+    throw StateError('Offline');
+  }
+}
+
+class _AssetTileProvider extends TileProvider {
+  @override
+  ImageProvider<Object> getImage(
+    TileCoordinates coordinates,
+    TileLayer options,
+  ) => const AssetImage('assets/cutrogo-icon-192.png');
 }

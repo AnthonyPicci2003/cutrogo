@@ -10,6 +10,7 @@ class BusinessAccountRequestDialog extends StatefulWidget {
 
 class _BusinessAccountRequestDialogState
     extends State<BusinessAccountRequestDialog> {
+  final _formKey = GlobalKey<FormState>();
   final _businessName = TextEditingController();
 
   @override
@@ -22,13 +23,20 @@ class _BusinessAccountRequestDialogState
   Widget build(BuildContext context) {
     return AlertDialog(
       title: const Text('Richiedi account attività'),
-      content: TextField(
-        controller: _businessName,
-        autofocus: true,
-        maxLength: 160,
-        textCapitalization: TextCapitalization.words,
-        decoration: const InputDecoration(
-          labelText: 'Nome attività o associazione',
+      content: Form(
+        key: _formKey,
+        child: TextFormField(
+          controller: _businessName,
+          autofocus: true,
+          maxLength: 160,
+          textCapitalization: TextCapitalization.words,
+          textInputAction: TextInputAction.done,
+          validator: (value) => (value ?? '').trim().isEmpty
+              ? 'Inserisci il nome dell’attività o associazione.'
+              : null,
+          decoration: const InputDecoration(
+            labelText: 'Nome attività o associazione',
+          ),
         ),
       ),
       actions: [
@@ -37,8 +45,10 @@ class _BusinessAccountRequestDialogState
           child: const Text('Annulla'),
         ),
         FilledButton(
-          onPressed: () =>
-              Navigator.of(context).pop(_businessName.text.trim()),
+          onPressed: () {
+            if (!_formKey.currentState!.validate()) return;
+            Navigator.of(context).pop(_businessName.text.trim());
+          },
           child: const Text('Invia richiesta'),
         ),
       ],
